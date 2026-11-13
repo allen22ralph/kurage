@@ -60,17 +60,38 @@ void main() {
     expect(text, isNot(contains('jellyfin.home.arpa')));
   });
 
-  test('every toast is kept in the history; the same id replaces; unread counts', () {
+  test('only toasts worth keeping go in the bell; the same id replaces; unread counts', () {
     var retried = 0;
-    showToast('Downloading 1 of 3', id: 'dl');
-    showToast('Downloading 2 of 3', id: 'dl');
-    showToast("Couldn't download Frieren", actionLabel: 'Retry', onAction: () => retried++);
+    showToast('Marked Frieren watched', actionLabel: 'Undo', onAction: () {});
+    showToast('Downloaded 1 of 3', id: 'dl', keep: true);
+    showToast('Downloaded 2 of 3', id: 'dl', keep: true);
+    showToast("Couldn't download Frieren", actionLabel: 'Retry', onAction: () => retried++, keep: true);
     final items = NotificationHistory.items.value;
-    expect([for (final n in items) n.message], ["Couldn't download Frieren", 'Downloading 2 of 3']);
+    expect([for (final n in items) n.message], ["Couldn't download Frieren", 'Downloaded 2 of 3']);
     expect(NotificationHistory.unread.value, 2);
-    items.first.onAction!();
-    expect(retried, 1);
-    expect(AppLog.text(), contains('[notification] Downloading 2 of 3'));
+    items.first.onTap!();
+    expect(retried, 1, reason: 'with nothing to open, tapping runs its action');
+    expect(AppLog.text(), contains('[notification] Marked Frieren watched'), reason: 'every toast is still logged');
+  });
+
+  testWidgets('tapping a kept message opens what it is about; its button still runs its action', (tester) async {
+    var opened = 0;
+    var played = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(appBar: AppBar(actions: const [NotificationBell()])),
+    ));
+    NotificationHistory.add('Downloaded Frieren · S1E1', actionLabel: 'Play', onAction: () => played++, open: () => opened++);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloaded Frieren · S1E1'));
+    await tester.pumpAndSettle();
+    expect((opened, played), (1, 0));
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    expect((opened, played), (1, 1));
   });
 
   testWidgets('the bell shows unread messages; its panel runs their actions', (tester) async {

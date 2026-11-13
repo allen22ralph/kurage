@@ -49,7 +49,8 @@ void main() {
 
     final down = await checks.jellyfin([Uri.parse('https://down.home.arpa'), Uri.parse('https://jellyfin.home.arpa')]);
     expect(down.ok, isTrue, reason: 'the next address is tried, as when connecting');
-    expect(NotificationHistory.items.value.first.message, down.message);
+    expect(NotificationHistory.items.value, isEmpty, reason: "a check's result isn't news for the bell");
+    expect(AppLog.text(), contains('[notification] ${down.message}'));
     expect(AppLog.text(), contains('Connection test: The server is up, but this sign-in has expired'));
   });
 

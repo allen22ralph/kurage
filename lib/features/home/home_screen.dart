@@ -186,6 +186,7 @@ class HomeScreen extends ConsumerWidget {
           actionLabel: 'Open',
           onAction: () => openSeerrMedia(context, value.media),
           duration: const Duration(seconds: 10),
+          keep: true,
         );
       }
     });
