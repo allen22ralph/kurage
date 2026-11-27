@@ -35,6 +35,7 @@ import '../syncplay/syncplay_sheet.dart';
 import 'playback_controller.dart';
 import 'player_shortcuts.dart';
 import 'widgets/chapter_seek_bar.dart';
+import 'widgets/key_feedback.dart';
 import 'widgets/player_overlays.dart';
 import 'widgets/swipe_levels.dart';
 import 'widgets/track_menu.dart';
@@ -365,6 +366,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _mini.dispose();
     _volumeTimer?.cancel();
     _volumeShown.dispose();
+    _keyFeedback.dispose();
     _playingSub?.cancel();
     // The next episode's player (opened first) has taken over already.
     if (_openPlayers == 1) unawaited(SystemMediaControls.instance.clear());
@@ -437,15 +439,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _volumeTimer = Timer(const Duration(milliseconds: 900), () => _volumeShown.value = null);
   }
 
+  /// What a play / pause or seek key just did, shown over the video.
+  final _keyFeedback = KeyFeedbackNotifier();
+
+  void _keyPlayPause() {
+    final playing = !_engine.player.state.playing;
+    _engine.playOrPause();
+    _keyFeedback.playPause(playing: playing);
+  }
+
+  void _keySeek(int seconds) {
+    _seekBy(Duration(seconds: seconds));
+    _keyFeedback.seek(seconds);
+  }
+
   /// The user's key bindings (Settings > Player controls) wired to actions.
   Map<ShortcutActivator, VoidCallback> _shortcuts(BuildContext context) {
     final bindings = ref.watch(keybindingsProvider).value ?? Keybindings.defaults;
     return playerShortcuts(bindings, {
-      PlayerAction.playPause: _engine.playOrPause,
-      PlayerAction.seekBack10: () => _seekBy(const Duration(seconds: -10)),
-      PlayerAction.seekForward10: () => _seekBy(const Duration(seconds: 10)),
-      PlayerAction.seekBackSmall: () => _seekBy(const Duration(seconds: -2)),
-      PlayerAction.seekForwardSmall: () => _seekBy(const Duration(seconds: 2)),
+      PlayerAction.playPause: _keyPlayPause,
+      PlayerAction.seekBack10: () => _keySeek(-10),
+      PlayerAction.seekForward10: () => _keySeek(10),
+      PlayerAction.seekBackSmall: () => _keySeek(-2),
+      PlayerAction.seekForwardSmall: () => _keySeek(2),
       PlayerAction.volumeUp: () => _changeVolume(5),
       PlayerAction.volumeDown: () => _changeVolume(-5),
       PlayerAction.toggleFullscreen: () => _videoKey.currentState?.toggleFullscreen(),
@@ -499,6 +515,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ),
               // Desktop: drawn with the controls (see _themedVideo).
               if (_isMobile) PlayerOverlays(controller: _controller),
+              if (_isMobile) KeyFeedbackView(feedback: _keyFeedback),
               // The group holds everyone until all are ready (after a join,
               // a seek): say so, rather than play doing nothing.
               ValueListenableBuilder<String?>(
@@ -711,6 +728,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     listenable: _controller,
                     builder: (context, _) => PlayerOverlays(controller: _controller),
                   ),
+                  // With the controls too, so it shows in fullscreen.
+                  KeyFeedbackView(feedback: _keyFeedback),
                 ],
               ),
       onEnterFullscreen: () async {
