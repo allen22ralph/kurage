@@ -12,6 +12,7 @@ import 'package:jellyfin_client/core/jellyfin/server_discovery.dart';
 import 'package:jellyfin_client/features/seerr/seerr_providers.dart';
 import 'package:jellyfin_client/features/anime/anime_providers.dart';
 import 'package:jellyfin_client/features/home/home_header.dart';
+import 'package:jellyfin_client/features/settings/settings_sync.dart';
 import 'package:jellyfin_client/features/home/home_header_settings.dart';
 import 'package:jellyfin_client/features/library/widgets/item_image.dart';
 import 'package:flutter/widgets.dart';
@@ -122,6 +123,7 @@ List<Override> fakeServerOverrides(
       seerrPollIntervalProvider.overrideWithValue(null),
       serverDiscoveryProvider.overrideWithValue(discover ?? () => const Stream.empty()),
       networkChangesProvider.overrideWithValue(const Stream.empty()),
+      settingsSyncAutoProvider.overrideWithValue(false),
       animeIdMappingProvider.overrideWith((ref) async => animeIds),
       animeInfoCacheProvider.overrideWith((ref) async => AnimeInfoCache()),
       jikanApiProvider.overrideWith(

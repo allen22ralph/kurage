@@ -17,6 +17,7 @@ import 'router.dart';
 import 'system_nav_bar.dart';
 import 'theme.dart';
 import '../features/settings/appearance.dart';
+import '../features/settings/settings_sync.dart';
 import '../theme/fonts.dart';
 import '../theme/theme_choice.dart';
 
@@ -83,6 +84,13 @@ class _JellyfinClientAppState extends ConsumerState<JellyfinClientApp> {
     _lifecycle = AppLifecycleListener(onResume: () {
       ref.read(syncPlayProvider.notifier).resumed();
       _checkAddress();
+      unawaited(ref.read(settingsSyncProvider.notifier).sync());
+    });
+    // Settings that follow the account: synced now and then, and with each
+    // account signed in to.
+    ref.read(settingsSyncProvider.notifier).start();
+    ref.listenManual(sessionControllerProvider.select((s) => s.value?.key), (before, now) {
+      if (now != null && now != before) unawaited(ref.read(settingsSyncProvider.notifier).sync());
     });
     // A new network (home Wi-Fi, mobile data, a VPN): the server's best
     // address may have changed.
