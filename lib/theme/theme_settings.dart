@@ -22,28 +22,36 @@ class ThemeSection extends ConsumerWidget {
     final device = ref.watch(themeDeviceProvider);
     final added = ref.watch(addedFontsProvider).value?.keys.toSet();
     String name(FontRef f) => _name(f, google: choice.googleFonts, added: added);
+    final about = Text(
+      [
+        if (active.description.isNotEmpty) active.description,
+        if (active.author.isNotEmpty && active.id != 'classic') 'By ${active.author}',
+      ].join('\n'),
+    );
+    final picker = AppDropdown<String>(
+      value: active.id,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final t in themes)
+          DropdownMenuItem(
+            value: t['id'] as String,
+            child: Text(ThemeSpec.fromJson(t, device: device).name),
+          ),
+      ],
+      onChanged: (id) => id == null ? null : controller.save(choice.copyWith(themeId: id)),
+    );
+    // A phone: the picker under the description, which keeps the width.
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     return Column(
+      // (The theme file buttons start at the left edge, like the rest.)
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
           title: const Text('Theme'),
-          subtitle: Text(
-            [
-              if (active.description.isNotEmpty) active.description,
-              if (active.author.isNotEmpty && active.id != 'classic') 'By ${active.author}',
-            ].join('\n'),
-          ),
-          trailing: AppDropdown<String>(
-            value: active.id,
-            underline: const SizedBox.shrink(),
-            items: [
-              for (final t in themes)
-                DropdownMenuItem(
-                  value: t['id'] as String,
-                  child: Text(ThemeSpec.fromJson(t, device: device).name),
-                ),
-            ],
-            onChanged: (id) => id == null ? null : controller.save(choice.copyWith(themeId: id)),
-          ),
+          subtitle: narrow
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [about, picker])
+              : about,
+          trailing: narrow ? null : picker,
         ),
         if (device != ThemeDevice.tv) const ThemeFilesSection(),
         ListTile(

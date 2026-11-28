@@ -40,6 +40,12 @@ class AppearancePreview extends ConsumerWidget {
         borderRadius: BorderRadius.circular(16),
         child: Container(
           height: 200,
+          // The outline on top, so the cards running off the edge go under
+          // it, and rounded like the clip so its corners aren't cut off.
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.outlineVariant),
+          ),
           decoration: BoxDecoration(
             color: background,
             // Show artwork: a stand-in "show" in the accent colour, blurred
@@ -54,7 +60,6 @@ class AppearancePreview extends ConsumerWidget {
                       Color.lerp(pageBase, Colors.deepOrange, settings.artworkStrength * 0.6)!,
                     ],
                   ),
-            border: Border.all(color: colors.outlineVariant),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
