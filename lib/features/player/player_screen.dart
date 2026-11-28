@@ -300,14 +300,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final media = SystemMediaControls.instance;
     if (media.supported) {
       _mediaButtonSub = media.buttons.listen((b) => switch (b) {
-            MediaButton.play => _engine.player.play(),
-            MediaButton.pause || MediaButton.stop => _engine.player.pause(),
+            MediaButton.play => _markToggle(_engine.player.play),
+            MediaButton.pause || MediaButton.stop => _markToggle(_engine.player.pause),
             MediaButton.next => _controller.skipForward(),
             MediaButton.previous => _controller.skipBack(),
           });
       _playingSub = _engine.playingStream.listen((_) => _publishMedia());
       _controller.addListener(_publishMedia);
     }
+    _toggleSub = _engine.playingStream.listen((playing) {
+      final asked = _toggleAsked;
+      if (asked == null || DateTime.now().difference(asked) > const Duration(milliseconds: 800)) return;
+      _toggleAsked = null;
+      _keyFeedback.playPause(playing: playing);
+    });
     _sizeSub = _engine.player.stream.height.where((h) => h != null && h > 0).take(1).listen((_) => _checkAspect());
 
     // Watch together: play / pause / seek go through the group.
@@ -368,6 +374,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _volumeShown.dispose();
     _keyFeedback.dispose();
     _playingSub?.cancel();
+    _toggleSub?.cancel();
     // The next episode's player (opened first) has taken over already.
     if (_openPlayers == 1) unawaited(SystemMediaControls.instance.clear());
     // Closing the player (not moving on to the next episode, whose player
@@ -442,10 +449,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// What a play / pause or seek key just did, shown over the video.
   final _keyFeedback = KeyFeedbackNotifier();
 
-  void _keyPlayPause() {
-    final playing = !_engine.player.state.playing;
-    _engine.playOrPause();
-    _keyFeedback.playPause(playing: playing);
+  /// When the user last did something that may play or pause (a key, a
+  /// click, a media button). Only those changes show the icon; the player
+  /// starting, ending or reloading on its own doesn't.
+  DateTime? _toggleAsked;
+  StreamSubscription<bool>? _toggleSub;
+
+  void _markToggle([VoidCallback? then]) {
+    _toggleAsked = DateTime.now();
+    then?.call();
   }
 
   void _keySeek(int seconds) {
@@ -457,7 +469,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Map<ShortcutActivator, VoidCallback> _shortcuts(BuildContext context) {
     final bindings = ref.watch(keybindingsProvider).value ?? Keybindings.defaults;
     return playerShortcuts(bindings, {
-      PlayerAction.playPause: _keyPlayPause,
+      PlayerAction.playPause: () => _markToggle(_engine.playOrPause),
       PlayerAction.seekBack10: () => _keySeek(-10),
       PlayerAction.seekForward10: () => _keySeek(10),
       PlayerAction.seekBackSmall: () => _keySeek(-2),
@@ -717,6 +729,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 fit: StackFit.expand,
                 children: [
                   Listener(
+                    // A click may play / pause (the video, the play button).
+                    onPointerUp: (_) => _markToggle(),
                     onPointerSignal: (e) {
                       if (e is PointerScrollEvent && e.scrollDelta.dy != 0) _changeVolume(e.scrollDelta.dy < 0 ? 5 : -5);
                     },
