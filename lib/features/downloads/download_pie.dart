@@ -7,9 +7,8 @@ import 'downloads.dart';
 
 /// Over an episode's thumbnail while it downloads: the whole picture tinted,
 /// the tint clearing like a clock hand sweeping round as the download
-/// comes in (live), with the percentage in a corner. Waiting, paused and
-/// failed say so there. Nothing once it's done, or when it isn't being
-/// downloaded.
+/// comes in (live). Waiting, paused and failed stay fully tinted. Nothing
+/// once it's done, or when it isn't being downloaded.
 class DownloadPie extends ConsumerWidget {
   const DownloadPie({super.key, required this.itemId});
 
@@ -21,52 +20,23 @@ class DownloadPie extends ConsumerWidget {
     if (record == null || record.status == DownloadStatus.done) return const SizedBox.shrink();
     final progress = record.progress ?? 0;
     final percent = record.progress == null ? null : '${(progress * 100).round()}%';
-    final (IconData icon, String label) = switch (record.status) {
-      DownloadStatus.queued => (Icons.schedule, 'Waiting'),
-      DownloadStatus.paused => (Icons.pause, percent ?? 'Paused'),
-      DownloadStatus.failed => (Icons.error_outline, 'Failed'),
-      _ => (Icons.download, percent ?? 'Starting'),
+    final label = switch (record.status) {
+      DownloadStatus.queued => 'waiting',
+      DownloadStatus.paused => 'paused${percent == null ? '' : ' at $percent'}',
+      DownloadStatus.failed => 'failed',
+      _ => percent ?? 'starting',
     };
     return IgnorePointer(
       child: Semantics(
         label: 'Download: $label',
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CustomPaint(
-              painter: _Sweep(
-                progress: progress,
-                tint: Colors.black.withValues(alpha: record.status == DownloadStatus.downloading ? 0.6 : 0.7),
-                edge: Theme.of(context).colorScheme.primary,
-              ),
+        child: SizedBox.expand(
+          child: CustomPaint(
+            painter: _Sweep(
+              progress: progress,
+              tint: Colors.black.withValues(alpha: record.status == DownloadStatus.downloading ? 0.6 : 0.7),
+              edge: Theme.of(context).colorScheme.primary,
             ),
-            Positioned(
-              right: 6,
-              top: 6,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: const Color(0xCC000000), borderRadius: BorderRadius.circular(999)),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 13, color: Colors.white),
-                      const SizedBox(width: 3),
-                      Text(
-                        label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

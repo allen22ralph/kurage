@@ -31,17 +31,16 @@ void main() {
 
   testWidgets('downloading: the pie and how far it is', (tester) async {
     await pump(tester, {'e1': _record('e1', DownloadStatus.downloading, received: 40, total: 100)}, 'e1');
-    expect(find.text('40%'), findsOneWidget);
+    expect(find.bySemanticsLabel('Download: 40%'), findsOneWidget);
     expect(find.descendant(of: find.byType(DownloadPie), matching: find.byType(CustomPaint)), findsOneWidget);
   });
 
   testWidgets('paused and waiting say so', (tester) async {
     await pump(tester, {'e1': _record('e1', DownloadStatus.paused, received: 25, total: 100)}, 'e1');
-    expect(find.text('25%'), findsOneWidget);
-    expect(find.byIcon(Icons.pause), findsOneWidget);
+    expect(find.bySemanticsLabel('Download: paused at 25%'), findsOneWidget);
 
     await pump(tester, {'e2': _record('e2', DownloadStatus.queued)}, 'e2');
-    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.bySemanticsLabel('Download: waiting'), findsOneWidget);
   });
 
   testWidgets('nothing once done, or when not downloading', (tester) async {
