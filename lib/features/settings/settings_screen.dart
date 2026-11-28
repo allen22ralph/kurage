@@ -297,7 +297,8 @@ class _CategoryList extends StatelessWidget {
     final results = device.search(search.text);
     final searching = search.text.trim().isNotEmpty;
     return ListView(
-      padding: const EdgeInsets.only(bottom: 16),
+      // Clear of the phone's navigation bar.
+      padding: EdgeInsets.only(bottom: 16 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -376,7 +377,8 @@ class SettingsCategoryBody extends ConsumerWidget {
     final device = SettingsDevice(isTv: ref.watch(isTvProvider), isAndroid: Platform.isAndroid);
     return switch (settings) {
       AsyncData(:final value) => ListView(
-          padding: const EdgeInsets.only(bottom: 32),
+          // Clear of the phone's navigation bar.
+          padding: EdgeInsets.only(bottom: 32 + MediaQuery.viewPaddingOf(context).bottom),
           children: [
             if (showTitle)
               Padding(
