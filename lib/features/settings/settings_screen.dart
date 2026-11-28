@@ -23,6 +23,7 @@ import '../library/widgets/episode_swipe.dart';
 import '../player/widgets/player_look_settings.dart';
 import 'app_log_screen.dart';
 import 'keybindings.dart';
+import 'notification_settings.dart';
 import 'playback_settings.dart';
 import 'appearance.dart';
 import '../../app/app_dropdown.dart';
@@ -38,6 +39,7 @@ enum SettingsCategory {
   controls('Player controls', Icons.keyboard_outlined, 'Player theme and layout; keyboard shortcuts or touch gestures'),
   home('Home', Icons.home_outlined, 'Header and trailers; which rows Home shows, and in what order'),
   appearance('Appearance', Icons.palette_outlined, 'Theme, font, accent colour, background, card size, animations'),
+  notifications('Notifications', Icons.notifications_outlined, 'On your phone or PC while Kurage is in the background'),
   seerr('Seerr', Icons.download_for_offline_outlined, 'Requests server and account'),
   anime('MyAnimeList', Icons.animation_outlined, 'Account, sync, skipping and titles for anime'),
   troubleshooting('Troubleshooting', Icons.bug_report_outlined, 'Logs for bug reports'),
@@ -70,7 +72,10 @@ class SettingsDevice {
 
   List<SettingsCategory> get categories => [
         for (final c in SettingsCategory.values)
-          if ((c != SettingsCategory.controls || keyboard || touch) && (c != SettingsCategory.server || isAdmin)) c,
+          if ((c != SettingsCategory.controls || keyboard || touch) &&
+              (c != SettingsCategory.server || isAdmin) &&
+              (c != SettingsCategory.notifications || !isTv))
+            c,
       ];
 
   /// The settings in [category] by name, for the search box.
@@ -151,6 +156,7 @@ class SettingsDevice {
             'Effects',
             if (touch) ...['Swiping episodes', 'Swipe left', 'Swipe right'],
           ],
+        SettingsCategory.notifications => const ['System notifications', 'Show on your phone too', 'Show on your PC too'],
         SettingsCategory.seerr => const ['Sign in to Seerr', 'Seerr account', 'Check connection'],
         SettingsCategory.anime => const [
             'Link MyAnimeList account',
@@ -591,6 +597,8 @@ class SettingsCategoryBody extends ConsumerWidget {
             ),
           ],
         ];
+      case SettingsCategory.notifications:
+        return const [SizedBox(height: 8), NotificationSettingsSection()];
       case SettingsCategory.seerr:
         return const [SizedBox(height: 8), SeerrSettingsSection()];
       case SettingsCategory.anime:

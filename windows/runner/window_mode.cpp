@@ -34,6 +34,11 @@ WindowMode::WindowMode(HWND window, flutter::BinaryMessenger* messenger) : windo
     } else if (call.method_name() == "relayout") {
       Relayout();
       result->Success(flutter::EncodableValue(true));
+    } else if (call.method_name() == "bringToFront") {
+      // A notification was clicked: show the window again, in front.
+      if (IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
+      SetForegroundWindow(window_);
+      result->Success(flutter::EncodableValue(true));
     } else if (call.method_name() == "isMini") {
       result->Success(flutter::EncodableValue(mini_));
     } else {

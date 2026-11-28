@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- In-app updates: hands the downloaded APK to Android's installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Android 13+: downloads done, requests available, updates, invites. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Android TV: listed in the TV launcher, no touchscreen needed. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
