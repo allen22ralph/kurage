@@ -11,6 +11,8 @@ class PlaybackSettings {
     this.clickToPlayPause = true,
     this.doubleTapSeek = true,
     this.doubleTapSeconds = 10,
+    this.jumpSeconds = 10,
+    this.smallJumpSeconds = 2,
     this.swipeVolume = true,
     this.swipeBrightness = true,
     this.swipeSystemVolume = true,
@@ -38,6 +40,11 @@ class PlaybackSettings {
   /// Touch (phones): double-tap the left / right side to skip back / ahead.
   final bool doubleTapSeek;
   final int doubleTapSeconds;
+
+  /// Keyboard: how far the jump keys (J / L) and the on-screen back /
+  /// ahead buttons go, and the small jump keys (arrows).
+  final int jumpSeconds;
+  final int smallJumpSeconds;
 
   /// Touch (phones): swipe up / down on the right side for volume, on the
   /// left side for brightness.
@@ -67,6 +74,8 @@ class PlaybackSettings {
     bool? clickToPlayPause,
     bool? doubleTapSeek,
     int? doubleTapSeconds,
+    int? jumpSeconds,
+    int? smallJumpSeconds,
     bool? swipeVolume,
     bool? swipeBrightness,
     bool? swipeSystemVolume,
@@ -82,6 +91,8 @@ class PlaybackSettings {
         clickToPlayPause: clickToPlayPause ?? this.clickToPlayPause,
         doubleTapSeek: doubleTapSeek ?? this.doubleTapSeek,
         doubleTapSeconds: doubleTapSeconds ?? this.doubleTapSeconds,
+        jumpSeconds: jumpSeconds ?? this.jumpSeconds,
+        smallJumpSeconds: smallJumpSeconds ?? this.smallJumpSeconds,
         swipeVolume: swipeVolume ?? this.swipeVolume,
         swipeBrightness: swipeBrightness ?? this.swipeBrightness,
         swipeSystemVolume: swipeSystemVolume ?? this.swipeSystemVolume,
@@ -171,6 +182,8 @@ class PlaybackSettingsController extends AsyncNotifier<PlaybackSettings> {
           prefs.getBool('${_prefix}clickToPlayPause') ?? d.clickToPlayPause,
       doubleTapSeek: prefs.getBool('${_prefix}doubleTapSeek') ?? d.doubleTapSeek,
       doubleTapSeconds: prefs.getInt('${_prefix}doubleTapSeconds') ?? d.doubleTapSeconds,
+      jumpSeconds: prefs.getInt('${_prefix}jumpSeconds') ?? d.jumpSeconds,
+      smallJumpSeconds: prefs.getInt('${_prefix}smallJumpSeconds') ?? d.smallJumpSeconds,
       swipeVolume: prefs.getBool('${_prefix}swipeVolume') ?? d.swipeVolume,
       swipeBrightness: prefs.getBool('${_prefix}swipeBrightness') ?? d.swipeBrightness,
       swipeSystemVolume: prefs.getBool('${_prefix}swipeSystemVolume') ?? d.swipeSystemVolume,
@@ -193,6 +206,8 @@ class PlaybackSettingsController extends AsyncNotifier<PlaybackSettings> {
     await prefs.setBool('${_prefix}clickToPlayPause', settings.clickToPlayPause);
     await prefs.setBool('${_prefix}doubleTapSeek', settings.doubleTapSeek);
     await prefs.setInt('${_prefix}doubleTapSeconds', settings.doubleTapSeconds);
+    await prefs.setInt('${_prefix}jumpSeconds', settings.jumpSeconds);
+    await prefs.setInt('${_prefix}smallJumpSeconds', settings.smallJumpSeconds);
     await prefs.setBool('${_prefix}swipeVolume', settings.swipeVolume);
     await prefs.setBool('${_prefix}swipeBrightness', settings.swipeBrightness);
     await prefs.setBool('${_prefix}swipeSystemVolume', settings.swipeSystemVolume);

@@ -8,10 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Something a key can do in the player.
 enum PlayerAction {
   playPause('Play / pause'),
-  seekBack10('Back 10 seconds'),
-  seekForward10('Forward 10 seconds'),
-  seekBackSmall('Back 2 seconds'),
-  seekForwardSmall('Forward 2 seconds'),
+  // How far the jumps go is a setting (Settings > Player controls).
+  seekBack10('Jump back'),
+  seekForward10('Jump forward'),
+  seekBackSmall('Small jump back'),
+  seekForwardSmall('Small jump forward'),
   volumeUp('Volume up'),
   volumeDown('Volume down'),
   toggleFullscreen('Fullscreen'),

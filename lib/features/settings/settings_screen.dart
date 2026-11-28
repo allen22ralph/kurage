@@ -111,7 +111,7 @@ class SettingsDevice {
             'Thumbnails while seeking',
             'Hide the controls after',
             'Top bar',
-            if (keyboard) ...['Keyboard shortcuts', for (final a in PlayerAction.values) a.label],
+            if (keyboard) ...['Keyboard shortcuts', 'Jump by', 'Small jump by', for (final a in PlayerAction.values) a.label],
             if (touch) ...[
               'Double-tap to skip',
               'Skip by',
@@ -473,6 +473,28 @@ class SettingsCategoryBody extends ConsumerWidget {
           // Keyboard shortcuts: desktop only (no keyboard on TV / phones).
           if (device.keyboard) ...[
             const _Section('Keyboard shortcuts'),
+            ListTile(
+              title: const Text('Jump by'),
+              subtitle: const Text('Jump back / forward keys and the on-screen buttons'),
+              trailing: AppDropdown<int>(
+                value: value.jumpSeconds,
+                items: [
+                  for (final s in const [5, 10, 15, 20, 30, 60]) DropdownMenuItem(value: s, child: Text('$s s')),
+                ],
+                onChanged: (v) => v == null ? null : controller.save(value.copyWith(jumpSeconds: v)),
+              ),
+            ),
+            ListTile(
+              title: const Text('Small jump by'),
+              subtitle: const Text('Small jump back / forward keys'),
+              trailing: AppDropdown<int>(
+                value: value.smallJumpSeconds,
+                items: [
+                  for (final s in const [1, 2, 3, 5, 10]) DropdownMenuItem(value: s, child: Text('$s s')),
+                ],
+                onChanged: (v) => v == null ? null : controller.save(value.copyWith(smallJumpSeconds: v)),
+              ),
+            ),
             const _PlayerControls(),
           ],
           // Touch gestures: phones only (not TV, not desktop).

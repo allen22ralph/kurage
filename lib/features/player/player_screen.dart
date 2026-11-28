@@ -465,15 +465,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _keyFeedback.seek(seconds);
   }
 
+  /// How far the jump keys and buttons go (read when pressed, so a change
+  /// in Settings applies at once).
+  PlaybackSettings get _jumps => ref.read(playbackSettingsProvider).value ?? const PlaybackSettings();
+
   /// The user's key bindings (Settings > Player controls) wired to actions.
   Map<ShortcutActivator, VoidCallback> _shortcuts(BuildContext context) {
     final bindings = ref.watch(keybindingsProvider).value ?? Keybindings.defaults;
     return playerShortcuts(bindings, {
       PlayerAction.playPause: () => _markToggle(_engine.playOrPause),
-      PlayerAction.seekBack10: () => _keySeek(-10),
-      PlayerAction.seekForward10: () => _keySeek(10),
-      PlayerAction.seekBackSmall: () => _keySeek(-2),
-      PlayerAction.seekForwardSmall: () => _keySeek(2),
+      PlayerAction.seekBack10: () => _keySeek(-_jumps.jumpSeconds),
+      PlayerAction.seekForward10: () => _keySeek(_jumps.jumpSeconds),
+      PlayerAction.seekBackSmall: () => _keySeek(-_jumps.smallJumpSeconds),
+      PlayerAction.seekForwardSmall: () => _keySeek(_jumps.smallJumpSeconds),
       PlayerAction.volumeUp: () => _changeVolume(5),
       PlayerAction.volumeDown: () => _changeVolume(-5),
       PlayerAction.toggleFullscreen: () => _videoKey.currentState?.toggleFullscreen(),
@@ -803,13 +807,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 iconSize: iconSize,
               ))
         : null;
-    Widget skip(int seconds) => IconButton(
-          tooltip: seconds < 0 ? 'Back 10 seconds' : 'Ahead 10 seconds',
-          color: Colors.white,
-          iconSize: iconSize,
-          icon: Icon(seconds < 0 ? Icons.replay_10 : Icons.forward_10, shadows: _controlShadows),
-          onPressed: () => _seekBy(Duration(seconds: seconds)),
-        );
+    Widget skip({required bool back}) {
+      final seconds = _jumps.jumpSeconds;
+      final icon = back
+          ? switch (seconds) { 5 => Icons.replay_5, 10 => Icons.replay_10, 30 => Icons.replay_30, _ => Icons.replay }
+          : switch (seconds) { 5 => Icons.forward_5, 10 => Icons.forward_10, 30 => Icons.forward_30, _ => Icons.forward };
+      return IconButton(
+        tooltip: '${back ? 'Back' : 'Ahead'} $seconds seconds',
+        color: Colors.white,
+        iconSize: iconSize,
+        icon: Icon(icon, shadows: _controlShadows),
+        onPressed: () => _seekBy(Duration(seconds: back ? -_jumps.jumpSeconds : _jumps.jumpSeconds)),
+      );
+    }
     final skips = look.shows(PlayerButton.skip10) && look.theme != PlayerTheme.minimal;
     final prevNext = look.shows(PlayerButton.previousNext);
 
@@ -879,9 +889,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           : const [],
       bottomButtonBar: _themedBar(look, [
         if (prevNext && !minimal) previousButton,
-        if (skips) skip(-10),
+        if (skips) skip(back: true),
         if (look.theme != PlayerTheme.cinema) MaterialDesktopPlayOrPauseButton(iconSize: iconSize),
-        if (skips) skip(10),
+        if (skips) skip(back: false),
         if (prevNext && !minimal) nextButton,
         if (look.shows(PlayerButton.volume) && !minimal) MaterialDesktopVolumeButton(iconSize: iconSize),
         time,
