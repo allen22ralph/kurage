@@ -56,6 +56,19 @@ ThemeData buildTheme([
       color: colors.surfaceContainerHigh,
       menuPadding: const EdgeInsets.symmetric(vertical: 6),
     ),
+    // Messages at the bottom (phones, TVs) in the theme's own colours, not
+    // Material's light-on-dark inverse (a white box on a dark app).
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: colors.surfaceContainerHigh,
+      contentTextStyle: TextStyle(color: colors.onSurface),
+      actionTextColor: colors.primary,
+      closeIconColor: colors.onSurfaceVariant,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(t.radius.menu),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+    ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radius.menu))),

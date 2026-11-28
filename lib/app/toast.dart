@@ -198,8 +198,13 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
           padding: const EdgeInsets.only(bottom: 8),
           child: Material(
             elevation: 6,
-            color: theme.colorScheme.inverseSurface,
-            borderRadius: BorderRadius.circular(12),
+            // The theme's own colours, like its menus (see the bottom
+            // messages' theme in buildTheme).
+            color: theme.colorScheme.surfaceContainerHigh,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
             child: SizedBox(
               width: double.infinity,
               child: Padding(
@@ -211,13 +216,13 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
                           toast.message,
-                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onInverseSurface),
+                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface),
                         ),
                       ),
                     ),
                     if (toast.actionLabel case final label?)
                       TextButton(
-                        style: TextButton.styleFrom(foregroundColor: theme.colorScheme.inversePrimary),
+                        style: TextButton.styleFrom(foregroundColor: theme.colorScheme.primary),
                         onPressed: () {
                           _close();
                           toast.onAction?.call();
@@ -227,7 +232,7 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
                     // No tooltip: the toasts sit above the app's Overlay.
                     IconButton(
                       iconSize: 18,
-                      color: theme.colorScheme.onInverseSurface,
+                      color: theme.colorScheme.onSurfaceVariant,
                       icon: const Icon(Icons.close, semanticLabel: 'Dismiss'),
                       onPressed: _close,
                     ),
