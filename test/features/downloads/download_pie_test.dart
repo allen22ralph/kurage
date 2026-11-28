@@ -32,7 +32,7 @@ void main() {
   testWidgets('downloading: the pie and how far it is', (tester) async {
     await pump(tester, {'e1': _record('e1', DownloadStatus.downloading, received: 40, total: 100)}, 'e1');
     expect(find.text('40%'), findsOneWidget);
-    expect(find.byType(CustomPaint), findsWidgets);
+    expect(find.descendant(of: find.byType(DownloadPie), matching: find.byType(CustomPaint)), findsOneWidget);
   });
 
   testWidgets('paused and waiting say so', (tester) async {
@@ -46,8 +46,8 @@ void main() {
 
   testWidgets('nothing once done, or when not downloading', (tester) async {
     await pump(tester, {'e1': _record('e1', DownloadStatus.done, received: 100, total: 100)}, 'e1');
-    expect(find.descendant(of: find.byType(DownloadPie), matching: find.byType(ColoredBox)), findsNothing);
+    expect(find.descendant(of: find.byType(DownloadPie), matching: find.byType(CustomPaint)), findsNothing);
     await pump(tester, const {}, 'other');
-    expect(find.descendant(of: find.byType(DownloadPie), matching: find.byType(ColoredBox)), findsNothing);
+    expect(find.descendant(of: find.byType(DownloadPie), matching: find.byType(CustomPaint)), findsNothing);
   });
 }
