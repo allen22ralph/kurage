@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.content.FileProvider
@@ -34,8 +35,14 @@ class MainActivity : FlutterActivity() {
     private var pendingSaveText: String? = null
     private var pendingSaveResult: MethodChannel.Result? = null
 
+    private var pendingFolderResult: MethodChannel.Result? = null
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PICK_FOLDER_REQUEST) {
+            folderPicked(resultCode, data)
+            return
+        }
         if (requestCode != SAVE_FILE_REQUEST) return
         val result = pendingSaveResult ?: return
         val text = pendingSaveText
@@ -54,9 +61,33 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** The download folder picked: kept allowed across restarts; its address and name. */
+    private fun folderPicked(resultCode: Int, data: Intent?) {
+        val result = pendingFolderResult ?: return
+        pendingFolderResult = null
+        val tree = data?.data
+        if (resultCode != RESULT_OK || tree == null) {
+            result.success(null)
+            return
+        }
+        try {
+            contentResolver.takePersistableUriPermission(
+                tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val name = contentResolver.query(
+                doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null,
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            result.success(mapOf("uri" to tree.toString(), "name" to (name ?: tree.lastPathSegment)))
+        } catch (e: Exception) {
+            result.error("folder", e.message, null)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        DownloadFolder(messenger, contentResolver)
 
         // Volume / brightness for the player's swipe gestures (0.0–1.0).
         MethodChannel(messenger, "jellyfin_client/device").setMethodCallHandler { call, result ->
@@ -122,6 +153,30 @@ class MainActivity : FlutterActivity() {
                         SAVE_FILE_REQUEST,
                     )
                 }
+                // Where downloads go: Android's folder picker.
+                "pickFolder" -> {
+                    pendingFolderResult?.success(null)
+                    pendingFolderResult = result
+                    startActivityForResult(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                        ),
+                        PICK_FOLDER_REQUEST,
+                    )
+                }
+                // A folder no longer used: let go of its permission.
+                "releaseFolder" -> {
+                    try {
+                        contentResolver.releasePersistableUriPermission(
+                            Uri.parse(call.arguments as String),
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                        )
+                    } catch (e: Exception) {
+                    }
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -155,5 +210,6 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val SAVE_FILE_REQUEST = 4101
+        const val PICK_FOLDER_REQUEST = 4102
     }
 }

@@ -8,6 +8,7 @@ import '../../app/toast.dart';
 import '../../core/jellyfin/items.dart';
 import '../library/widgets/action_menu.dart';
 import '../library/widgets/selection.dart';
+import 'download_folder_tile.dart';
 import 'downloads.dart';
 
 String formatBytes(int bytes) => switch (bytes) {
@@ -165,14 +166,17 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             ),
           ],
           child: switch (downloads) {
-            AsyncData(:final value) when value.records.isEmpty => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Nothing downloaded yet. Use Download on a movie, episode or season.',
-                  textAlign: TextAlign.center,
+            AsyncData(:final value) when value.records.isEmpty => ListView(
+              children: const [
+                DownloadFolderTile(),
+                Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Nothing downloaded yet. Use Download on a movie, episode or season.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
+              ],
             ),
             AsyncData(:final value) => ListView(
               controller: _scroll,
@@ -186,6 +190,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       ? null
                       : Text('${value.pending.length} watched offline, sent when online'),
                 ),
+                const DownloadFolderTile(),
                 for (final g in groups) ...[
                   _GroupHeader(
                     group: g,

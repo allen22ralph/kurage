@@ -122,4 +122,32 @@ void main() {
     final sent = server.requestsTo('/UserItems/ep1/UserData').last.data as Map;
     expect((sent['PlaybackPositionTicks'], sent['Played']), (const Duration(minutes: 12).inMicroseconds * 10, false));
   });
+  test('a chosen folder: new downloads go there by name, and can move back', () async {
+    final chosen = Directory('${dir.path}${Platform.pathSeparator}chosen');
+    await c.read(downloadFolderProvider.notifier).set((location: chosen.path, name: 'chosen'));
+    final downloads = c.read(downloadsProvider.notifier);
+    await c.read(downloadsProvider.future);
+    await downloads.add(BaseItem.fromJson(episode));
+    await waitDone();
+    final sep = Platform.pathSeparator;
+    final named = File('${chosen.path}${sep}Kurage${sep}sam${sep}Frieren - The Journey\'s End.mkv');
+    expect(named.readAsStringSync(), 'hello world');
+    expect(downloads.localCopy('ep1')!.path, named.path);
+    expect(File('${dir.path}${sep}ep1.mkv').existsSync(), isFalse, reason: "not in the app's own folder");
+
+    // Back to the app's own folder, moving it.
+    final elsewhere = downloads.elsewhere(null);
+    expect(elsewhere.map((r) => r.itemId), ['ep1']);
+    await c.read(downloadFolderProvider.notifier).set(null);
+    expect(await downloads.moveTo(null, elsewhere), 0);
+    expect(named.existsSync(), isFalse);
+    expect(File(downloads.localCopy('ep1')!.path).readAsStringSync(), 'hello world');
+    expect(downloads.localCopy('ep1')!.path, '${dir.path}${sep}ep1.mkv');
+    expect(downloads.elsewhere(null), isEmpty);
+
+    // Remembered after a restart.
+    c.invalidate(downloadsProvider);
+    await c.read(downloadsProvider.future);
+    expect(c.read(downloadsProvider.notifier).localCopy('ep1')!.path, '${dir.path}${sep}ep1.mkv');
+  });
 }
