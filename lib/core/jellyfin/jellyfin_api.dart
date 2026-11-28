@@ -224,6 +224,20 @@ class JellyfinApi {
     return JellyfinUser.fromJson(data);
   }
 
+  /// Downloads [bytes] of test data (Jellyfin's bitrate test, as its own
+  /// apps use to pick a quality); for measuring the connection's speed.
+  Future<void> downloadTestData(int bytes) async {
+    try {
+      await _dio.get<List<int>>(
+        '/Playback/BitrateTest',
+        queryParameters: {'size': bytes},
+        options: Options(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 20)),
+      );
+    } on DioException catch (e) {
+      throw _wrap(e);
+    }
+  }
+
   /// Ends the session on the server and forgets the token locally.
   /// Ends this session on the server. False when the server couldn't be
   /// reached (any answer, even "that token is no longer valid", counts).

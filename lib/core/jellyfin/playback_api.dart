@@ -293,6 +293,9 @@ class PlaybackApi {
   final JellyfinApi _api;
   final String userId;
 
+  /// The server connection this plays through (its address, a speed test).
+  JellyfinApi get api => _api;
+
   Future<PlaybackInfo> getPlaybackInfo(
     String itemId, {
     Duration? start,

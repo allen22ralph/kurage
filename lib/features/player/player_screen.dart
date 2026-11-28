@@ -33,6 +33,7 @@ import '../syncplay/syncplay_player.dart';
 import '../syncplay/syncplay_service.dart';
 import '../syncplay/syncplay_sheet.dart';
 import 'playback_controller.dart';
+import 'widgets/connection_info.dart';
 import 'player_shortcuts.dart';
 import 'widgets/chapter_seek_bar.dart';
 import 'widgets/player_overlays.dart';
@@ -993,7 +994,8 @@ void showPlaybackInfo(BuildContext context, PlaybackController controller, {Stri
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Playback info'),
-      content: Column(
+      content: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1016,7 +1018,10 @@ void showPlaybackInfo(BuildContext context, PlaybackController controller, {Stri
           _infoRow('Tracks', '$audio audio, $subs subtitle'),
           if (plan.source.bitrate case final b?)
             _infoRow('File bitrate', '${(b / 1000000).toStringAsFixed(1)} Mbps'),
+          // Which address, home or away, and a speed test.
+          ConnectionInfo(controller: controller),
         ],
+        ),
       ),
       actions: [
         TextButton(
@@ -1029,16 +1034,7 @@ void showPlaybackInfo(BuildContext context, PlaybackController controller, {Stri
   );
 }
 
-Widget _infoRow(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 96, child: Text(label, style: const TextStyle(color: Colors.white70))),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
+Widget _infoRow(String label, String value) => infoRow(label, value);
 
 /// Human-readable text for the server's TranscodeReasons values.
 String describeTranscodeReason(String reason) => switch (reason) {
