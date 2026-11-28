@@ -11,6 +11,7 @@ import '../features/downloads/downloads_screen.dart';
 import '../features/home/home_editor.dart';
 import '../features/home/home_screen.dart';
 import '../features/library/item_detail_screen.dart';
+import '../core/jellyfin/items.dart';
 import '../features/library/library_screen.dart';
 import '../features/player/player_screen.dart';
 import '../features/search/search_screen.dart';
@@ -84,6 +85,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/downloads', builder: (_, _) => const DownloadsScreen()),
       GoRoute(path: '/watchlist', builder: (_, _) => const WatchlistScreen()),
+      // All playlists, with New playlist: Home's Playlists door while the
+      // server lists no Playlists library.
+      GoRoute(
+        path: '/playlists',
+        // Built as a tab's page (no bar of its own), so given one here.
+        builder: (_, _) => Scaffold(
+          appBar: AppBar(title: const Text('Playlists')),
+          body: const LibraryScreen(viewId: null, allOf: ItemType.playlist, title: 'Playlists'),
+        ),
+      ),
       GoRoute(path: '/settings/home', builder: (_, _) => const HomeEditorScreen()),
       GoRoute(
         path: '/favorites',

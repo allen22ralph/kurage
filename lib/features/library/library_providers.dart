@@ -16,10 +16,30 @@ final viewsProvider = FutureProvider<List<BaseItem>>(
   (ref) => ref.watch(libraryApiProvider).getViews(),
 );
 
+/// Home's door to the playlists while the server lists no Playlists
+/// library (it hides it while there are none): opens /playlists, where one
+/// can be made.
+const playlistsDoorId = '_playlists';
+
+/// [views] with a Playlists door added when the server lists none.
+List<BaseItem> withPlaylistsDoor(List<BaseItem> views) => views.any((v) => v.collectionType == 'playlists')
+    ? views
+    : [
+        ...views,
+        BaseItem.fromJson(const {
+          'Id': playlistsDoorId,
+          'Name': 'Playlists',
+          'Type': 'CollectionFolder',
+          'CollectionType': 'playlists',
+        }),
+      ];
+
 /// Backdrops from a library's own titles, for its door on Home. Empty when
 /// they can't be had: the door falls back to the library's own picture.
 final libraryBackdropsProvider = FutureProvider.family<List<ImageRef>, ({String id, String? collectionType})>(
   (ref, library) async {
+    // Home's own Playlists door: nothing on the server to take pictures from.
+    if (library.id == playlistsDoorId) return const [];
     final items = await ref
         .watch(libraryApiProvider)
         .getRandomWithBackdrop(library.id, itemTypesForCollection(library.collectionType));

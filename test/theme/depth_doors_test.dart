@@ -74,13 +74,35 @@ void main() {
     return MatrixUtils.transformPoint(transform.transform, Offset(size.width, size.height / 2)).dx;
   }
 
+  testWidgets('no playlists yet: still a Playlists door, opening the page to make one', (tester) async {
+    await open(tester, const Size(1400, 900));
+    await toDoors(tester);
+    expect(inDoors(find.text('Playlists')), findsOneWidget);
+    await tester.ensureVisible(inDoors(find.text('Playlists')));
+    await tester.pumpAndSettle();
+    await tester.tap(inDoors(find.text('Playlists')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryScreen), findsOneWidget);
+    expect(find.text('New playlist'), findsOneWidget);
+  });
+
+  testWidgets("with playlists, the server's own Playlists door, not a second one", (tester) async {
+    await open(tester, const Size(1400, 900), libraries: [
+      _library('lib1', 'Movies', 'movies'),
+      _library('pl', 'Playlists', 'playlists'),
+    ]);
+    await toDoors(tester);
+    expect(inDoors(find.text('Playlists')), findsOneWidget);
+  });
+
   testWidgets('on a PC: a door per library, side by side, under its heading', (tester) async {
     await open(tester, const Size(1400, 900));
     await toDoors(tester);
     expect(find.text('STEP INSIDE'), findsOneWidget);
     expect(inDoors(find.text('Movies')), findsOneWidget);
     expect(inDoors(find.text('Anime')), findsOneWidget);
-    expect(inDoors(find.text('Open the library →')), findsNWidgets(2));
+    // And Playlists, which has a door even with none made yet.
+    expect(inDoors(find.text('Open the library →')), findsNWidgets(3));
     expect(inDoors(find.byIcon(Icons.local_movies_outlined)), findsOneWidget);
     expect(inDoors(find.byIcon(Icons.live_tv_outlined)), findsOneWidget);
     final movies = tester.getRect(doorOf('Movies'));
@@ -214,15 +236,17 @@ void main() {
     await open(
       tester,
       const Size(1400, 900),
+      // With the Playlists door, five.
       libraries: [
         _library('lib1', 'Movies', 'movies'),
         _library('lib2', 'Shows', 'tvshows'),
         _library('lib3', 'Music', 'music'),
+        _library('lib4', 'Books', 'books'),
       ],
     );
     await toDoors(tester);
     final movies = tester.getRect(doorOf('Movies'));
-    final music = tester.getRect(doorOf('Music'));
+    final music = tester.getRect(doorOf('Playlists'));
     expect(music.top, greaterThan(movies.top));
     expect(music.width, greaterThan(movies.width * 2));
   });
@@ -231,6 +255,7 @@ void main() {
     await open(tester, const Size(1000, 900));
     await toDoors(tester);
     expect(tester.getSize(doorOf('Movies')).width, lessThan(540));
+    // Playlists, the odd last door, has the whole row: the long label.
     expect(inDoors(find.text('Open →')), findsNWidgets(2));
     expect(tester.getTopLeft(doorOf('Anime')).dy, tester.getTopLeft(doorOf('Movies')).dy);
 
@@ -240,7 +265,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(doorOf('Anime')).dx, tester.getTopLeft(doorOf('Movies')).dx);
     expect(tester.getSize(doorOf('Anime')).width, greaterThan(540));
-    expect(inDoors(find.text('Open the library →')), findsNWidgets(2));
+    expect(inDoors(find.text('Open the library →')), findsNWidgets(3));
   });
 
   testWidgets('on a phone: two small doors, the label clear when pressed, and long names fit', (tester) async {
@@ -253,7 +278,7 @@ void main() {
     final door = doorOf('Movies');
     expect(tester.getSize(door).height, 150);
     expect(tester.getTopLeft(door).dy, tester.getTopLeft(doorOf('A very long library name indeed')).dy);
-    expect(inDoors(find.text('Open →')), findsNWidgets(2));
+    expect(inDoors(find.text('Open →')), findsNWidgets(3));
     expect(inDoors(find.byIcon(Icons.local_movies_outlined)), findsNothing);
     expect(tester.takeException(), isNull);
 

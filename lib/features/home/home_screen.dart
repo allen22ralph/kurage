@@ -107,9 +107,11 @@ class HomeScreen extends ConsumerWidget {
             Slots.libraries,
             LibraryRowData(
               title: row.title,
-              items: views,
+              // A Playlists door even while there are none to list.
+              items: views.whenData(withPlaylistsDoor),
               shape: CardShape.landscape,
-              onItemPressed: (item) => openItem(context, item),
+              onItemPressed: (item) =>
+                  item.id == playlistsDoorId ? context.push('/playlists') : openItem(context, item),
             ),
           ),
         BuiltInRow(kind: BuiltInKind.recentlyAdded, :final libraryId?) => libraryRow(
