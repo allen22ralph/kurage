@@ -7,6 +7,7 @@ import 'app/click_log.dart';
 import 'app/app.dart';
 import 'app/layout.dart';
 import 'app/providers.dart';
+import 'app/system_notifications.dart';
 import 'core/device/device_identity.dart';
 import 'core/net/trusted_certificates.dart';
 import 'core/log/app_log.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   if (const bool.fromEnvironment('FRAME_LOG')) _logFrames();
   if (const bool.fromEnvironment('CLICK_LOG')) logClicks();
   final isTv = await detectTv();
+  await SystemNotifications.init(isTv: isTv);
   // Before any connection: private CAs the user trusts (e.g. Caddy's).
   applyTrustedCertificates(await TrustedCertificateStore().load());
   runApp(

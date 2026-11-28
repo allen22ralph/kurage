@@ -41,25 +41,31 @@ class NotificationHistory {
   /// Messages since the list was last opened.
   static final unread = ValueNotifier<int>(0);
 
+  /// Also told of each one (the system notifications, when the app isn't
+  /// in front).
+  static void Function(AppNotification)? onAdded;
+
   /// Called for toasts worth keeping (`showToast(keep: true)`). A message
   /// with the same [id] replaces the earlier one.
   static void add(String message, {String? id, String? actionLabel, VoidCallback? onAction, VoidCallback? open}) {
     final key = id ?? 'n-${DateTime.now().microsecondsSinceEpoch}';
     final replacing = items.value.any((n) => n.id == key);
+    final added = AppNotification(
+      id: key,
+      message: message,
+      at: DateTime.now(),
+      actionLabel: actionLabel,
+      onAction: onAction,
+      open: open,
+    );
     items.value = [
-      AppNotification(
-        id: key,
-        message: message,
-        at: DateTime.now(),
-        actionLabel: actionLabel,
-        onAction: onAction,
-        open: open,
-      ),
+      added,
       for (final n in items.value)
         if (n.id != key) n,
     ].take(capacity).toList();
     if (!replacing) unread.value++;
     AppLog.info(LogArea.notification, message);
+    onAdded?.call(added);
   }
 
   static void markRead() => unread.value = 0;
