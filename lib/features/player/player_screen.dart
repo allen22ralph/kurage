@@ -370,8 +370,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // Leaving from the mini player: the window goes back as it was.
     if (_mini.value) unawaited(MiniPlayer.exit());
     _mini.dispose();
-    _volumeTimer?.cancel();
-    _volumeShown.dispose();
     _keyFeedback.dispose();
     _playingSub?.cancel();
     _toggleSub?.cancel();
@@ -433,20 +431,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   void _changeVolume(double delta) {
     final volume = (_engine.player.state.volume + delta).clamp(0.0, 100.0);
     _engine.player.setVolume(volume);
-    if (!_isMobile) _flashVolume(volume);
+    if (!_isMobile) _keyFeedback.volume(volume);
   }
 
-  /// Desktop: the volume, shown for a moment while it changes (wheel, keys).
-  final _volumeShown = ValueNotifier<double?>(null);
-  Timer? _volumeTimer;
-
-  void _flashVolume(double volume) {
-    _volumeShown.value = volume;
-    _volumeTimer?.cancel();
-    _volumeTimer = Timer(const Duration(milliseconds: 900), () => _volumeShown.value = null);
-  }
-
-  /// What a play / pause or seek key just did, shown over the video.
+  /// What a play / pause, seek or volume change just did, shown over the
+  /// video (with the controls, so in fullscreen too).
   final _keyFeedback = KeyFeedbackNotifier();
 
   /// When the user last did something that may play or pause (a key, a
@@ -557,30 +546,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         ),
                       ),
               ),
-              if (!_isMobile)
-                ValueListenableBuilder<double?>(
-                  valueListenable: _volumeShown,
-                  builder: (context, volume, _) => volume == null
-                      ? const SizedBox.shrink()
-                      : Center(
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(24)),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(volume == 0 ? Icons.volume_off : Icons.volume_up, color: Colors.white),
-                                    const SizedBox(width: 8),
-                                    Text('${volume.round()}%', style: const TextStyle(color: Colors.white, fontSize: 18)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
             ],
           ),
         ),

@@ -26,6 +26,13 @@ class SeekFeedback extends KeyFeedback {
   final int seconds;
 }
 
+/// The volume (0–100), with a level bar.
+class VolumeFeedback extends KeyFeedback {
+  const VolumeFeedback(super.serial, {required this.volume});
+
+  final double volume;
+}
+
 /// Holds the feedback being shown and clears it after a moment.
 class KeyFeedbackNotifier extends ValueNotifier<KeyFeedback?> {
   KeyFeedbackNotifier() : super(null);
@@ -42,6 +49,8 @@ class KeyFeedbackNotifier extends ValueNotifier<KeyFeedback?> {
     final total = last is SeekFeedback && last.seconds.sign == seconds.sign ? last.seconds + seconds : seconds;
     _show(SeekFeedback(++_serial, seconds: total), const Duration(milliseconds: 900));
   }
+
+  void volume(double volume) => _show(VolumeFeedback(++_serial, volume: volume), const Duration(milliseconds: 900));
 
   void _show(KeyFeedback feedback, Duration shownFor) {
     value = feedback;
@@ -82,6 +91,52 @@ class KeyFeedbackView extends StatelessWidget {
                     shape: BoxShape.circle,
                     padding: const EdgeInsets.all(18),
                     child: Icon(playing ? Icons.play_arrow_rounded : Icons.pause_rounded, color: Colors.white, size: 56),
+                  ),
+                ),
+              ),
+            VolumeFeedback(:final volume) => Center(
+                child: _bubble(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        switch (volume) {
+                          0 => Icons.volume_off_rounded,
+                          < 50 => Icons.volume_down_rounded,
+                          _ => Icons.volume_up_rounded,
+                        },
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 120,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: volume / 100,
+                            minHeight: 6,
+                            color: Colors.white,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 44,
+                        child: Text(
+                          '${volume.round()}%',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
