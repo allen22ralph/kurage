@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../core/log/app_log.dart';
 import 'notifications.dart';
 
 /// For messages from outside any screen (e.g. who joined the watch-together
@@ -36,14 +37,25 @@ bool get _desktop => !kIsWeb && (Platform.isWindows || Platform.isLinux || Platf
 /// the bottom on phones and TVs. It goes by itself after [duration], even
 /// with an action, and has a close button. A toast with the same [id]
 /// replaces the earlier one (e.g. one "Downloading…" for a batch).
+///
+/// With [keep], it also goes in the bell's list, to read again later:
+/// only for news worth coming back to (a download done, an update), not
+/// for confirming what was just done ("Marked watched", Undo). [open] is
+/// what tapping it there opens (else its action).
 void showToast(
   String message, {
   String? actionLabel,
   VoidCallback? onAction,
   Duration duration = toastDuration,
   String? id,
+  bool keep = false,
+  VoidCallback? open,
 }) {
-  NotificationHistory.add(message, id: id, actionLabel: actionLabel, onAction: onAction);
+  if (keep) {
+    NotificationHistory.add(message, id: id, actionLabel: actionLabel, onAction: onAction, open: open);
+  } else {
+    AppLog.info(LogArea.notification, message);
+  }
   if (_desktop) {
     final toast = _Toast(id ?? 'toast-${_nextId++}', message, actionLabel, onAction, duration);
     _toasts.value = [

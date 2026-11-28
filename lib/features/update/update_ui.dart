@@ -352,6 +352,7 @@ class UpdateWatcher {
       onAction: () => open(release),
       duration: const Duration(seconds: 12),
       id: 'app-update',
+      keep: true,
     );
   }
 

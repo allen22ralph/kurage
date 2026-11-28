@@ -130,7 +130,9 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
 
   /// What each "Download" asked for (a season: its episodes), to say once
   /// when all of it has finished.
-  final _batches = <({String label, Set<String> left, Set<String> all})>[];
+  /// Each Download press: its label, the page it's about (the show or
+  /// film), and its items, those still to finish in [left].
+  final _batches = <({String label, String page, Set<String> left, Set<String> all})>[];
 
   File get _index => File('${_dir.path}${Platform.pathSeparator}index.json');
   File fileOf(DownloadRecord r) => File('${_dir.path}${Platform.pathSeparator}${r.fileName}');
@@ -216,7 +218,11 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
         ItemType.episode => [item.seriesName, item.episodeLabel].nonNulls.join(' · '),
         _ => item.name,
       };
-      _batches.add((label: label, left: {...added}, all: added));
+      final page = switch (item.type) {
+        ItemType.episode || ItemType.season => item.seriesId ?? item.id,
+        _ => item.id,
+      };
+      _batches.add((label: label, page: page, left: {...added}, all: added));
     }
     _next();
   }
@@ -231,6 +237,8 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
         actionLabel: 'Retry',
         onAction: () => resume(r.itemId),
         duration: const Duration(seconds: 8),
+        keep: true,
+        open: () => ref.read(routerProvider).push('/downloads'),
       );
     }
     for (final b in [..._batches]) {
@@ -248,7 +256,11 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
         // The router when tapped, not now: nothing here may stop the toast.
         onAction: () => ref.read(routerProvider).push(b.all.length == 1 ? '/play/${b.all.single}' : '/downloads'),
         duration: const Duration(seconds: 6),
-        id: 'downloaded',
+        // Each batch kept on its own in the bell; tapping it opens the
+        // show's (or film's) page.
+        id: 'downloaded-${b.page}',
+        keep: true,
+        open: () => ref.read(routerProvider).push('/item/${b.page}'),
       );
     }
   }

@@ -73,6 +73,7 @@ class _JellyfinClientAppState extends ConsumerState<JellyfinClientApp> {
       onAction: () => openGroupItem(router, ref.read(syncPlayProvider.notifier), item, via: 'join'),
       duration: const Duration(seconds: 20),
       id: 'syncplay-join',
+      keep: true,
     );
   }
 
