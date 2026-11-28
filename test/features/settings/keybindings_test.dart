@@ -99,7 +99,7 @@ void main() {
       final container = await pump(tester);
       expect(find.text('Keyboard shortcuts'), findsOneWidget);
 
-      await tester.tap(find.text('Forward 10 seconds'));
+      await tester.tap(find.text('Jump forward'));
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
       await tester.pumpAndSettle();

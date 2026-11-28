@@ -52,7 +52,7 @@ enum TitleArea {
 /// Buttons the bottom bar can show.
 enum PlayerButton {
   previousNext('Previous / next'),
-  skip10('Back / ahead 10 s'),
+  skip10('Back / ahead'),
   volume('Volume'),
   speed('Speed'),
   tracks('Audio & subtitles'),

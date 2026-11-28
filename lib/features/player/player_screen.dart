@@ -36,6 +36,7 @@ import 'playback_controller.dart';
 import 'widgets/connection_info.dart';
 import 'player_shortcuts.dart';
 import 'widgets/chapter_seek_bar.dart';
+import 'widgets/key_feedback.dart';
 import 'widgets/player_overlays.dart';
 import 'widgets/swipe_levels.dart';
 import 'widgets/track_menu.dart';
@@ -300,14 +301,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final media = SystemMediaControls.instance;
     if (media.supported) {
       _mediaButtonSub = media.buttons.listen((b) => switch (b) {
-            MediaButton.play => _engine.player.play(),
-            MediaButton.pause || MediaButton.stop => _engine.player.pause(),
+            MediaButton.play => _markToggle(_engine.player.play),
+            MediaButton.pause || MediaButton.stop => _markToggle(_engine.player.pause),
             MediaButton.next => _controller.skipForward(),
             MediaButton.previous => _controller.skipBack(),
           });
       _playingSub = _engine.playingStream.listen((_) => _publishMedia());
       _controller.addListener(_publishMedia);
     }
+    _toggleSub = _engine.playingStream.listen((playing) {
+      final asked = _toggleAsked;
+      if (asked == null || DateTime.now().difference(asked) > const Duration(milliseconds: 800)) return;
+      _toggleAsked = null;
+      _keyFeedback.playPause(playing: playing);
+    });
     _sizeSub = _engine.player.stream.height.where((h) => h != null && h > 0).take(1).listen((_) => _checkAspect());
 
     // Watch together: play / pause / seek go through the group.
@@ -364,9 +371,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // Leaving from the mini player: the window goes back as it was.
     if (_mini.value) unawaited(MiniPlayer.exit());
     _mini.dispose();
-    _volumeTimer?.cancel();
-    _volumeShown.dispose();
+    _keyFeedback.dispose();
     _playingSub?.cancel();
+    _toggleSub?.cancel();
     // The next episode's player (opened first) has taken over already.
     if (_openPlayers == 1) unawaited(SystemMediaControls.instance.clear());
     // Closing the player (not moving on to the next episode, whose player
@@ -425,28 +432,42 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   void _changeVolume(double delta) {
     final volume = (_engine.player.state.volume + delta).clamp(0.0, 100.0);
     _engine.player.setVolume(volume);
-    if (!_isMobile) _flashVolume(volume);
+    if (!_isMobile) _keyFeedback.volume(volume);
   }
 
-  /// Desktop: the volume, shown for a moment while it changes (wheel, keys).
-  final _volumeShown = ValueNotifier<double?>(null);
-  Timer? _volumeTimer;
+  /// What a play / pause, seek or volume change just did, shown over the
+  /// video (with the controls, so in fullscreen too).
+  final _keyFeedback = KeyFeedbackNotifier();
 
-  void _flashVolume(double volume) {
-    _volumeShown.value = volume;
-    _volumeTimer?.cancel();
-    _volumeTimer = Timer(const Duration(milliseconds: 900), () => _volumeShown.value = null);
+  /// When the user last did something that may play or pause (a key, a
+  /// click, a media button). Only those changes show the icon; the player
+  /// starting, ending or reloading on its own doesn't.
+  DateTime? _toggleAsked;
+  StreamSubscription<bool>? _toggleSub;
+
+  void _markToggle([VoidCallback? then]) {
+    _toggleAsked = DateTime.now();
+    then?.call();
   }
+
+  void _keySeek(int seconds) {
+    _seekBy(Duration(seconds: seconds));
+    _keyFeedback.seek(seconds);
+  }
+
+  /// How far the jump keys and buttons go (read when pressed, so a change
+  /// in Settings applies at once).
+  PlaybackSettings get _jumps => ref.read(playbackSettingsProvider).value ?? const PlaybackSettings();
 
   /// The user's key bindings (Settings > Player controls) wired to actions.
   Map<ShortcutActivator, VoidCallback> _shortcuts(BuildContext context) {
     final bindings = ref.watch(keybindingsProvider).value ?? Keybindings.defaults;
     return playerShortcuts(bindings, {
-      PlayerAction.playPause: _engine.playOrPause,
-      PlayerAction.seekBack10: () => _seekBy(const Duration(seconds: -10)),
-      PlayerAction.seekForward10: () => _seekBy(const Duration(seconds: 10)),
-      PlayerAction.seekBackSmall: () => _seekBy(const Duration(seconds: -2)),
-      PlayerAction.seekForwardSmall: () => _seekBy(const Duration(seconds: 2)),
+      PlayerAction.playPause: () => _markToggle(_engine.playOrPause),
+      PlayerAction.seekBack10: () => _keySeek(-_jumps.jumpSeconds),
+      PlayerAction.seekForward10: () => _keySeek(_jumps.jumpSeconds),
+      PlayerAction.seekBackSmall: () => _keySeek(-_jumps.smallJumpSeconds),
+      PlayerAction.seekForwardSmall: () => _keySeek(_jumps.smallJumpSeconds),
       PlayerAction.volumeUp: () => _changeVolume(5),
       PlayerAction.volumeDown: () => _changeVolume(-5),
       PlayerAction.toggleFullscreen: () => _videoKey.currentState?.toggleFullscreen(),
@@ -500,6 +521,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ),
               // Desktop: drawn with the controls (see _themedVideo).
               if (_isMobile) PlayerOverlays(controller: _controller),
+              if (_isMobile) KeyFeedbackView(feedback: _keyFeedback),
               // The group holds everyone until all are ready (after a join,
               // a seek): say so, rather than play doing nothing.
               ValueListenableBuilder<String?>(
@@ -525,30 +547,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         ),
                       ),
               ),
-              if (!_isMobile)
-                ValueListenableBuilder<double?>(
-                  valueListenable: _volumeShown,
-                  builder: (context, volume, _) => volume == null
-                      ? const SizedBox.shrink()
-                      : Center(
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(24)),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(volume == 0 ? Icons.volume_off : Icons.volume_up, color: Colors.white),
-                                    const SizedBox(width: 8),
-                                    Text('${volume.round()}%', style: const TextStyle(color: Colors.white, fontSize: 18)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
             ],
           ),
         ),
@@ -701,6 +699,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 fit: StackFit.expand,
                 children: [
                   Listener(
+                    // A click may play / pause (the video, the play button).
+                    onPointerUp: (_) => _markToggle(),
                     onPointerSignal: (e) {
                       if (e is PointerScrollEvent && e.scrollDelta.dy != 0) _changeVolume(e.scrollDelta.dy < 0 ? 5 : -5);
                     },
@@ -712,6 +712,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     listenable: _controller,
                     builder: (context, _) => PlayerOverlays(controller: _controller),
                   ),
+                  // With the controls too, so it shows in fullscreen.
+                  KeyFeedbackView(feedback: _keyFeedback),
                 ],
               ),
       onEnterFullscreen: () async {
@@ -771,13 +773,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 iconSize: iconSize,
               ))
         : null;
-    Widget skip(int seconds) => IconButton(
-          tooltip: seconds < 0 ? 'Back 10 seconds' : 'Ahead 10 seconds',
-          color: Colors.white,
-          iconSize: iconSize,
-          icon: Icon(seconds < 0 ? Icons.replay_10 : Icons.forward_10, shadows: _controlShadows),
-          onPressed: () => _seekBy(Duration(seconds: seconds)),
-        );
+    Widget skip({required bool back}) {
+      final seconds = _jumps.jumpSeconds;
+      final icon = back
+          ? switch (seconds) { 5 => Icons.replay_5, 10 => Icons.replay_10, 30 => Icons.replay_30, _ => Icons.replay }
+          : switch (seconds) { 5 => Icons.forward_5, 10 => Icons.forward_10, 30 => Icons.forward_30, _ => Icons.forward };
+      return IconButton(
+        tooltip: '${back ? 'Back' : 'Ahead'} $seconds seconds',
+        color: Colors.white,
+        iconSize: iconSize,
+        icon: Icon(icon, shadows: _controlShadows),
+        onPressed: () => _seekBy(Duration(seconds: back ? -_jumps.jumpSeconds : _jumps.jumpSeconds)),
+      );
+    }
     final skips = look.shows(PlayerButton.skip10) && look.theme != PlayerTheme.minimal;
     final prevNext = look.shows(PlayerButton.previousNext);
 
@@ -847,9 +855,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           : const [],
       bottomButtonBar: _themedBar(look, [
         if (prevNext && !minimal) previousButton,
-        if (skips) skip(-10),
+        if (skips) skip(back: true),
         if (look.theme != PlayerTheme.cinema) MaterialDesktopPlayOrPauseButton(iconSize: iconSize),
-        if (skips) skip(10),
+        if (skips) skip(back: false),
         if (prevNext && !minimal) nextButton,
         if (look.shows(PlayerButton.volume) && !minimal) MaterialDesktopVolumeButton(iconSize: iconSize),
         time,
