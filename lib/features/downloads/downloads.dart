@@ -142,6 +142,8 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
     _dir = await ref.watch(downloadsDirProvider.future);
     ref.onDispose(() => _cancel?.cancel());
     var s = const DownloadsState();
+    // A save still being written (e.g. just before a reload): read after it.
+    await _writes[_index.path];
     try {
       if (await _index.exists()) {
         final j = (jsonDecode(await _index.readAsString()) as Map).cast<String, dynamic>();
@@ -167,16 +169,33 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
     return s;
   }
 
-  Future<void> _save() async {
+  /// The index's save under way, by path: saves take turns, and loading
+  /// waits for the last one.
+  static final _writes = <String, Future<void>>{};
+
+  /// Writes the index as it is now: one save at a time, in order, into a
+  /// new file that then takes the old one's place, so the index is never
+  /// seen half written (e.g. the app closed mid-save, which would forget
+  /// every download).
+  Future<void> _save() {
     final s = state.value;
-    if (s == null) return;
-    await _dir.create(recursive: true);
-    await _index.writeAsString(
-      jsonEncode({
-        'records': [for (final r in s.records.values) r.toJson()],
-        'pending': [for (final p in s.pending) p.toJson()],
-      }),
-    );
+    if (s == null) return Future<void>.value();
+    final path = _index.path;
+    final dir = _dir;
+    final write = (_writes[path] ?? Future<void>.value()).then((_) async {
+      await dir.create(recursive: true);
+      final temp = File('$path.new');
+      await temp.writeAsString(
+        jsonEncode({
+          'records': [for (final r in s.records.values) r.toJson()],
+          'pending': [for (final p in s.pending) p.toJson()],
+        }),
+        flush: true,
+      );
+      await temp.rename(path);
+    }).catchError((Object e) => debugPrint('Downloads index not saved: $e'));
+    _writes[path] = write;
+    return write;
   }
 
   void _put(DownloadRecord r, {bool save = true}) {
