@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await c.read(playerLookProvider.future)).shows(PlayerButton.speed), isTrue);
     expect(inPreview(Icons.speed), findsOneWidget, reason: 'every button shows in the preview');
-    await tester.tap(find.widgetWithText(FilterChip, 'Back / ahead 10 s'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Back / ahead'));
     await tester.pumpAndSettle();
     expect(inPreview(Icons.replay_10), findsOneWidget);
     expect(tester.getSize(find.descendant(of: find.byType(PlayerLookPreview), matching: find.byType(AspectRatio))).width, lessThanOrEqualTo(640 + 0.1),
