@@ -14,18 +14,24 @@ void main() {
         ),
       ));
 
-  testWidgets('five fit in one row', (tester) async {
-    await pump(tester, 5);
-    final ys = {for (var i = 0; i < 5; i++) tester.getTopLeft(find.text('A$i')).dy};
-    expect(ys, hasLength(1));
+  testWidgets('four fit across the width', (tester) async {
+    await pump(tester, 4);
+    expect({for (var i = 0; i < 4; i++) tester.getTopLeft(find.text('A$i')).dy}, hasLength(1));
+    expect(tester.getCenter(find.text('A3')).dx, closeTo(390 * 7 / 8, 1));
+    expect(find.byType(Scrollable), findsNothing);
   });
 
-  testWidgets('a sixth goes on a second row, centred', (tester) async {
+  testWidgets('more stay in the row, the fifth peeking in, and slide into view', (tester) async {
     await pump(tester, 6);
     final first = tester.getCenter(find.text('A0'));
-    final sixth = tester.getCenter(find.text('A5'));
-    expect(sixth.dy, greaterThan(first.dy));
-    expect(sixth.dx, closeTo(390 / 2, 1));
-    expect(tester.getCenter(find.text('A4')).dy, first.dy);
+    expect({for (var i = 0; i < 6; i++) tester.getCenter(find.text('A$i')).dy}, {first.dy});
+    // The fifth starts on screen but runs past the edge.
+    final fifth = tester.getTopLeft(find.text('A4')).dx;
+    expect(fifth, lessThan(390));
+    expect(tester.getCenter(find.text('A5')).dx, greaterThan(390));
+
+    await tester.drag(find.byType(Scrollable), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('A5')).dx, lessThan(390));
   });
 }
