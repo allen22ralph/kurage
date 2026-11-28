@@ -351,35 +351,32 @@ class RoundAction extends StatelessWidget {
   }
 }
 
-/// A phone's [RoundAction]s: up to [perRow] in a row, and the rest on a
-/// second row below, centred, each the same width as above.
+/// A phone's [RoundAction]s in one row.
 class RoundActions extends StatelessWidget {
-  const RoundActions({super.key, required this.children, this.perRow = 5});
+  const RoundActions({super.key, required this.children, this.onScreen = 4});
 
   final List<Widget> children;
-  final int perRow;
+
+  /// How many fit across; more scroll sideways, with the next one peeking
+  /// in at the edge so it's clear there are more.
+  final int onScreen;
 
   @override
   Widget build(BuildContext context) {
-    if (children.length <= perRow) {
+    if (children.length <= onScreen) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
     }
     return LayoutBuilder(
       builder: (context, c) {
-        final slot = c.maxWidth / perRow;
-        Widget row(Iterable<Widget> some) => Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              // Each in a slot of its own: a RoundAction fills its parent.
-              children: [for (final each in some) SizedBox(width: slot, child: Row(children: [each]))],
-            );
-        return Column(
-          children: [
-            for (var at = 0; at < children.length; at += perRow) ...[
-              if (at > 0) const SizedBox(height: 14),
-              row(children.skip(at).take(perRow)),
-            ],
-          ],
+        final slot = c.maxWidth / (onScreen + 0.4);
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            // Each in a slot of its own: a RoundAction fills its parent.
+            children: [for (final each in children) SizedBox(width: slot, child: Row(children: [each]))],
+          ),
         );
       },
     );
