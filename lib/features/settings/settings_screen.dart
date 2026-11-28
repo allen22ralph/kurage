@@ -16,6 +16,7 @@ import '../seerr/seerr_settings.dart';
 import '../../core/anime/mal_auth.dart';
 import '../anime/anime_settings.dart';
 import '../anime/mal_account.dart';
+import '../downloads/download_folder_tile.dart';
 import '../../app/connection_check.dart';
 import '../home/home_actions.dart';
 import '../home/home_header_settings.dart';
@@ -35,6 +36,7 @@ enum SettingsCategory {
   account('Account & server', Icons.account_circle_outlined, 'Signed-in account, accounts, server addresses, sync, trusted certificates'),
   server('Server', Icons.dns_outlined, 'Libraries, scheduled tasks, users, restart (administrators)'),
   playback('Playback', Icons.play_circle_outline, 'Languages, skipping, next episode, decoding'),
+  downloads('Downloads', Icons.download_outlined, 'Where downloads are saved on this device'),
   controls('Player controls', Icons.keyboard_outlined, 'Player theme and layout; keyboard shortcuts or touch gestures'),
   home('Home', Icons.home_outlined, 'Header and trailers; which rows Home shows, and in what order'),
   appearance('Appearance', Icons.palette_outlined, 'Theme, font, accent colour, background, card size, animations'),
@@ -151,6 +153,7 @@ class SettingsDevice {
             'Effects',
             if (touch) ...['Swiping episodes', 'Swipe left', 'Swipe right'],
           ],
+        SettingsCategory.downloads => const ['Download folder', 'Where downloads go', 'Move downloads'],
         SettingsCategory.seerr => const ['Sign in to Seerr', 'Seerr account', 'Check connection'],
         SettingsCategory.anime => const [
             'Link MyAnimeList account',
@@ -590,6 +593,18 @@ class SettingsCategoryBody extends ConsumerWidget {
               ),
             ),
           ],
+        ];
+      case SettingsCategory.downloads:
+        return [
+          const SizedBox(height: 8),
+          const DownloadFolderTile(),
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.download_done_outlined),
+            title: const Text('Your downloads'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/downloads'),
+          ),
         ];
       case SettingsCategory.seerr:
         return const [SizedBox(height: 8), SeerrSettingsSection()];
