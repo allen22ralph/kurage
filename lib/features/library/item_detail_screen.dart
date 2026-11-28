@@ -42,6 +42,7 @@ import 'widgets/media_card.dart';
 import 'widgets/media_row.dart';
 import 'widgets/side_scroll.dart';
 import '../seerr/missing_seasons.dart';
+import '../seerr/recommendations_row.dart';
 import '../watchlist/watchlist_providers.dart';
 import '../../app/backdrop.dart';
 
@@ -427,6 +428,7 @@ class _Details extends ConsumerWidget {
             items: ref.watch(similarProvider(item.id)),
             onItemPressed: (other) => openItem(context, other),
           ),
+        SeerrRecommendationsRow(item: item),
         const SizedBox(height: 48),
       ],
     );

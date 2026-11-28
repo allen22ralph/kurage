@@ -20,6 +20,7 @@ import '../navigation.dart';
 import '../widgets/item_image.dart';
 import '../widgets/media_row.dart';
 import '../widgets/add_to_playlist.dart';
+import '../../seerr/recommendations_row.dart';
 import 'detail_parts.dart';
 
 /// Depth's page for a series or, without the episodes, a film.
@@ -120,6 +121,7 @@ class _DepthSeriesPageState extends ConsumerState<DepthSeriesPage> with ItemTogg
             items: ref.watch(similarProvider(item.id)),
             onItemPressed: (other) => openItem(context, other),
           ),
+          SeerrRecommendationsRow(item: item),
           SizedBox(height: phone ? 48 : 120),
         ],
       ),
