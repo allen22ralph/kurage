@@ -4,8 +4,10 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/toast.dart';
 import '../../app/router.dart';
@@ -14,6 +16,7 @@ import '../../core/jellyfin/items.dart';
 import '../../core/jellyfin/jellyfin_api.dart';
 import '../library/library_providers.dart';
 import '../../core/log/app_log.dart';
+import 'download_files.dart';
 
 enum DownloadStatus { queued, downloading, paused, done, failed }
 
@@ -23,6 +26,7 @@ class DownloadRecord {
     required this.itemId,
     required this.item,
     required this.fileName,
+    this.path,
     this.status = DownloadStatus.queued,
     this.received = 0,
     this.total,
@@ -33,6 +37,7 @@ class DownloadRecord {
     itemId: j['itemId'] as String,
     item: (j['item'] as Map).cast<String, dynamic>(),
     fileName: j['fileName'] as String,
+    path: j['path'] as String?,
     // A download in progress when the app closed resumes as queued.
     status: switch (DownloadStatus.values.byName(j['status'] as String)) {
       DownloadStatus.downloading => DownloadStatus.queued,
@@ -48,6 +53,10 @@ class DownloadRecord {
   /// The item as the server described it, for playing offline.
   final Map<String, dynamic> item;
   final String fileName;
+
+  /// Where the file is, in a folder chosen in Downloads (a path, or an
+  /// Android folder's document); null: the app's own folder, as [fileName].
+  final String? path;
   final DownloadStatus status;
   final int received;
   final int? total;
@@ -56,11 +65,18 @@ class DownloadRecord {
   BaseItem get baseItem => BaseItem.fromJson(item);
   double? get progress => total == null || total == 0 ? null : (received / total!).clamp(0.0, 1.0);
 
-  DownloadRecord copyWith({DownloadStatus? status, int? received, int? total, String? Function()? error}) =>
+  DownloadRecord copyWith({
+    DownloadStatus? status,
+    int? received,
+    int? total,
+    String? Function()? error,
+    String? Function()? path,
+  }) =>
       DownloadRecord(
         itemId: itemId,
         item: item,
         fileName: fileName,
+        path: path == null ? this.path : path(),
         status: status ?? this.status,
         received: received ?? this.received,
         total: total ?? this.total,
@@ -71,6 +87,7 @@ class DownloadRecord {
     'itemId': itemId,
     'item': item,
     'fileName': fileName,
+    'path': ?path,
     'status': status.name,
     'received': received,
     'total': total,
@@ -120,6 +137,39 @@ final downloadsDirProvider = FutureProvider<Directory>((ref) async {
   return Directory('${base.path}${Platform.pathSeparator}downloads${Platform.pathSeparator}${s.serverId}-${s.userId}');
 });
 
+/// Where new downloads go, chosen in Downloads (this device only): a
+/// folder's path, or (Android) the address of a folder picked there, with
+/// its name to show. Null: the app's own folder.
+typedef DownloadFolder = ({String location, String name});
+
+final downloadFolderProvider = AsyncNotifierProvider<DownloadFolderController, DownloadFolder?>(
+  DownloadFolderController.new,
+);
+
+class DownloadFolderController extends AsyncNotifier<DownloadFolder?> {
+  static const _key = 'downloads.folder';
+  static const _nameKey = 'downloads.folderName';
+
+  @override
+  Future<DownloadFolder?> build() async {
+    final prefs = await SharedPreferences.getInstance();
+    final location = prefs.getString(_key);
+    return location == null ? null : (location: location, name: prefs.getString(_nameKey) ?? location);
+  }
+
+  Future<void> set(DownloadFolder? folder) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (folder == null) {
+      await prefs.remove(_key);
+      await prefs.remove(_nameKey);
+    } else {
+      await prefs.setString(_key, folder.location);
+      await prefs.setString(_nameKey, folder.name);
+    }
+    state = AsyncData(folder);
+  }
+}
+
 final downloadsProvider = AsyncNotifierProvider<DownloadsController, DownloadsState>(DownloadsController.new);
 
 /// Downloads, one at a time, resuming where an interrupted one stopped.
@@ -135,7 +185,36 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
   final _batches = <({String label, String page, Set<String> left, Set<String> all})>[];
 
   File get _index => File('${_dir.path}${Platform.pathSeparator}index.json');
-  File fileOf(DownloadRecord r) => File('${_dir.path}${Platform.pathSeparator}${r.fileName}');
+
+  /// Where [r]'s file is (or goes): its folder's, else the app's own.
+  String locationOf(DownloadRecord r) => r.path ?? '${_dir.path}${Platform.pathSeparator}${r.fileName}';
+
+  /// In a chosen folder: Kurage / the user, so accounts keep apart.
+  String get _subfolder => 'Kurage/${safeFileName(ref.read(currentSessionProvider).userName)}';
+
+  /// A name to recognise in a chosen folder ("Frieren - S01E02 - Title.mkv",
+  /// "Dune (2021).mkv"), not taken by another download there.
+  String _readableName(DownloadRecord r) {
+    final i = r.baseItem;
+    final dot = r.fileName.lastIndexOf('.');
+    final ext = dot < 0 ? '.mkv' : r.fileName.substring(dot);
+    String two(int? n) => n == null ? '' : n.toString().padLeft(2, '0');
+    final code = i.indexNumber == null ? null : 'S${two(i.parentIndexNumber ?? 1)}E${two(i.indexNumber)}';
+    final base = safeFileName(switch (i.type) {
+      ItemType.episode => [?i.seriesName, ?code, i.name].join(' - '),
+      _ => i.productionYear == null ? i.name : '${i.name} (${i.productionYear})',
+    });
+    final stem = base.isEmpty ? r.itemId : base;
+    final taken = {
+      for (final o in state.value?.records.values ?? const <DownloadRecord>[])
+        if (o.itemId != r.itemId && o.path != null) Uri.decodeComponent(o.path!).split(RegExp(r'[/\\]')).last,
+    };
+    var name = '$stem$ext';
+    for (var n = 2; taken.contains(name); n++) {
+      name = '$stem ($n)$ext';
+    }
+    return name;
+  }
 
   @override
   Future<DownloadsState> build() async {
@@ -307,8 +386,7 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
     state = AsyncData(DownloadsState(records: {...s.records}..remove(itemId), pending: s.pending));
     await _save();
     try {
-      final f = fileOf(r);
-      if (await f.exists()) await f.delete();
+      await DownloadFiles.delete(locationOf(r));
     } on Object catch (e) {
       debugPrint('Delete download: $e');
     }
@@ -318,8 +396,8 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
   ({String path, Map<String, dynamic> item})? localCopy(String itemId) {
     final r = state.value?[itemId];
     if (r == null || r.status != DownloadStatus.done) return null;
-    final f = fileOf(r);
-    return f.existsSync() ? (path: f.path, item: r.item) : null;
+    final location = locationOf(r);
+    return DownloadFiles.existsSync(location) ? (path: location, item: r.item) : null;
   }
 
   /// Bytes used by downloads.
@@ -327,20 +405,39 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
       [for (final r in state.value?.records.values ?? const <DownloadRecord>[]) r.received].fold(0, (a, b) => a + b);
 
   void _next() {
-    if (_active != null) return;
+    if (_active != null || _moving) return;
     final s = state.value;
     final next = s?.records.values.where((r) => r.status == DownloadStatus.queued).firstOrNull;
     if (next != null) unawaited(_download(next));
   }
 
-  Future<void> _download(DownloadRecord r) async {
+  Future<void> _download(DownloadRecord record) async {
+    var r = record;
     _active = r.itemId;
     final cancel = _cancel = CancelToken();
     final api = ref.read(signedInApiProvider);
-    final file = fileOf(r);
-    await _dir.create(recursive: true);
-    // Resume from what's already on disk.
-    final have = await file.exists() ? await file.length() : 0;
+    int have;
+    String location;
+    try {
+      await _dir.create(recursive: true);
+      // Not started yet: into the folder chosen now (else the app's own).
+      final folder = await ref.read(downloadFolderProvider.future);
+      if (r.path == null && r.received == 0 && folder != null) {
+        final placed = await DownloadFiles.place(folder.location, _subfolder, _readableName(r));
+        r = r.copyWith(path: () => placed);
+      }
+      location = locationOf(r);
+      // Resume from what's already on disk.
+      have = await DownloadFiles.length(location);
+    } on Object catch (e) {
+      _put(r.copyWith(status: DownloadStatus.failed, error: () => "Couldn't use the download folder"));
+      AppLog.error(LogArea.downloads, 'Download folder for ${r.baseItem.name}', error: e);
+      _active = null;
+      _cancel = null;
+      _finished(r, error: "couldn't use the download folder");
+      _next();
+      return;
+    }
     _put(r.copyWith(status: DownloadStatus.downloading, received: have, error: () => null));
     AppLog.info(LogArea.downloads, 'Downloading ${r.baseItem.name} (${r.itemId})${have > 0 ? ', resuming at ${have ~/ (1024 * 1024)} MB' : ''}');
     var lastSaved = DateTime.now();
@@ -362,10 +459,10 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
       final length = int.tryParse(response.headers.value(Headers.contentLengthHeader) ?? '');
       final total = length == null ? null : (append ? have + length : length);
       var received = append ? have : 0;
-      final sink = file.openWrite(mode: append ? FileMode.append : FileMode.write);
+      final sink = await DownloadFiles.open(location, append: append);
       try {
         await for (final chunk in response.data!.stream) {
-          sink.add(chunk);
+          await sink.add(chunk);
           received += chunk.length;
           final current = state.value?[r.itemId];
           if (current == null) break; // removed
@@ -399,17 +496,81 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
         _finished(current, error: error);
       }
     } on FileSystemException catch (e) {
-      final current = state.value?[r.itemId];
-      if (current != null) {
-        _put(current.copyWith(status: DownloadStatus.failed, error: () => 'Saving failed: ${e.message}'));
-        AppLog.error(LogArea.downloads, 'Saving ${r.baseItem.name} failed', error: e);
-        _finished(current, error: 'saving failed (${e.message})');
-      }
+      _savingFailed(r, e.message, e);
+    } on PlatformException catch (e) {
+      // A folder picked on Android: gone, full, or no longer allowed.
+      _savingFailed(r, e.message ?? 'the folder refused it', e);
     } finally {
       _active = null;
       _cancel = null;
       _next();
     }
+  }
+
+  void _savingFailed(DownloadRecord r, String message, Object e) {
+    final current = state.value?[r.itemId];
+    if (current == null) return;
+    _put(current.copyWith(status: DownloadStatus.failed, error: () => 'Saving failed: $message'));
+    AppLog.error(LogArea.downloads, 'Saving ${r.baseItem.name} failed', error: e);
+    _finished(current, error: 'saving failed ($message)');
+  }
+
+  /// Downloads with a file (or part of one) that isn't in [folder] (null:
+  /// the app's own).
+  List<DownloadRecord> elsewhere(DownloadFolder? folder) => [
+        for (final r in state.value?.records.values ?? const <DownloadRecord>[])
+          if (r.received > 0 &&
+              (folder == null ? r.path != null : (r.path == null || !DownloadFiles.isIn(r.path!, folder.location))))
+            r,
+      ];
+
+  /// Files moving: nothing downloads meanwhile.
+  bool _moving = false;
+
+  /// Moves [records]' files into [folder] (null: the app's own), one by
+  /// one, telling [onProgress] the bytes moved so far. Downloading pauses
+  /// meanwhile. Returns how many couldn't be moved (they stay where they
+  /// were, and still play from there).
+  Future<int> moveTo(DownloadFolder? folder, List<DownloadRecord> records, {void Function(int moved)? onProgress}) async {
+    _moving = true;
+    final active = _active;
+    if (active != null) {
+      _cancel?.cancel('moving');
+      // Let the stopped download let go of its file; it carries on after.
+      while (_active != null) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+    var moved = 0, failed = 0;
+    try {
+      for (final r in records) {
+        final current = state.value?[r.itemId];
+        if (current == null) continue;
+        final before = moved;
+        try {
+          final to = folder == null
+              ? '${_dir.path}${Platform.pathSeparator}${current.fileName}'
+              : await DownloadFiles.place(folder.location, _subfolder, _readableName(current));
+          await DownloadFiles.move(locationOf(current), to, onBytes: (n) => onProgress?.call(moved += n));
+          _put(state.value![r.itemId]!.copyWith(path: () => folder == null ? null : to), save: false);
+        } on Object catch (e) {
+          failed++;
+          AppLog.warning(LogArea.downloads, 'Moving ${current.baseItem.name} failed', error: e);
+        }
+        moved = before + current.received;
+        onProgress?.call(moved);
+      }
+    } finally {
+      _moving = false;
+      // The download stopped for the move carries on (from its new place).
+      final stopped = active == null ? null : state.value?[active];
+      if (stopped != null && stopped.status == DownloadStatus.downloading) {
+        _put(stopped.copyWith(status: DownloadStatus.queued), save: false);
+      }
+      await _save();
+    }
+    _next();
+    return failed;
   }
 
   // --- progress watched offline ---
