@@ -26,7 +26,7 @@ class SeekFeedback extends KeyFeedback {
   final int seconds;
 }
 
-/// The volume (0–100), with a level bar.
+/// The volume (0–100).
 class VolumeFeedback extends KeyFeedback {
   const VolumeFeedback(super.serial, {required this.volume});
 
@@ -96,44 +96,23 @@ class KeyFeedbackView extends StatelessWidget {
               ),
             VolumeFeedback(:final volume) => Center(
                 child: _bubble(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        switch (volume) {
-                          0 => Icons.volume_off_rounded,
-                          < 50 => Icons.volume_down_rounded,
-                          _ => Icons.volume_up_rounded,
-                        },
+                        volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
                         color: Colors.white,
-                        size: 26,
+                        size: 24,
                       ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 120,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: LinearProgressIndicator(
-                            value: volume / 100,
-                            minHeight: 6,
-                            color: Colors.white,
-                            backgroundColor: Colors.white24,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 44,
-                        child: Text(
-                          '${volume.round()}%',
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${volume.round()}%',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
