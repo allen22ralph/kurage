@@ -182,7 +182,7 @@ class HomeHeaderSection extends ConsumerWidget {
     final themed = ref.watch(activeThemeProvider).components.isNotEmpty;
     final effects = effectsOf(context);
     final trailersOff = themed && !effects.playsTrailers;
-    final previewsOff = themed && !effects.playsPreviews;
+    final previewsOff = !effects.playsPreviews;
     const offOnLite = 'Off while Appearance > Effects is Lite';
     return Column(
       children: [
@@ -254,14 +254,18 @@ class HomeHeaderSection extends ConsumerWidget {
             onChanged: trailersOff ? null : (v) => controller.save(value.copyWith(trailersOnMobileData: v)),
           ),
         ],
-        // Whatever the header shows; Classic has no previews.
-        if (ref.watch(activeThemeProvider).components.isNotEmpty)
-          SwitchListTile(
-            title: const Text('Previews in rows'),
-            subtitle: Text(previewsOff ? 'Only while Appearance > Effects is Full' : 'Continue watching, Next up and expanding rows play a muted clip. Only with Effects on Full'),
-            value: value.previews,
-            onChanged: previewsOff ? null : (v) => controller.save(value.copyWith(previews: v)),
-          ),
+        // Whatever the header shows, in every theme.
+        SwitchListTile(
+          title: const Text('Previews in rows'),
+          subtitle: Text(previewsOff
+              ? 'Only while Appearance > Effects is Full'
+              : themed
+                  ? 'Continue watching, Next up and expanding rows play a muted clip. Only with Effects on Full'
+                  : 'Continue watching and Next up play a muted clip under the mouse (on a phone, the first in '
+                      'Continue watching). Only with Effects on Full'),
+          value: value.previews,
+          onChanged: previewsOff ? null : (v) => controller.save(value.copyWith(previews: v)),
+        ),
       ],
     );
   }

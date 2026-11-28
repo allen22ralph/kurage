@@ -5,6 +5,7 @@ import '../../../app/card_look.dart';
 import '../../../app/layout.dart';
 import '../../../core/jellyfin/items.dart';
 import 'card_actions.dart';
+import '../../home/depth/preview.dart';
 import 'media_card.dart';
 import 'side_scroll.dart';
 import '../../../app/animations.dart';
@@ -89,6 +90,7 @@ class MediaRow extends StatelessWidget {
                   width: cardWidth,
                   shape: shape,
                   row: cardRow,
+                  previewBySelf: i == 0 && cardRow == CardRow.continueWatching && previewsPlayBySelf(context),
                   onPressed: () => onItemPressed(value[i]),
                   onTitlePressed: onItemTitlePressed == null ? null : () => onItemTitlePressed!(value[i]),
                   onSubtitlePressed: onItemSubtitlePressed == null ? null : () => onItemSubtitlePressed!(value[i]),

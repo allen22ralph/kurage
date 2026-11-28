@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/jellyfin/items.dart';
 import '../../anime/widgets/mal_widgets.dart';
+import '../../home/depth/preview.dart';
 import 'action_menu.dart';
 import 'card_actions.dart';
 import 'item_image.dart';
@@ -41,6 +42,7 @@ class MediaCard extends StatefulWidget {
     this.autofocus = false,
     this.actions = true,
     this.row,
+    this.previewBySelf = false,
   });
 
   final BaseItem item;
@@ -65,6 +67,10 @@ class MediaCard extends StatefulWidget {
   /// The home row the card is in (Continue watching / Next up), for its
   /// "remove from this row" action.
   final CardRow? row;
+
+  /// A phone, which has no hover: this card's preview plays without one
+  /// (the first in Continue watching).
+  final bool previewBySelf;
 
   @override
   State<MediaCard> createState() => _MediaCardState();
@@ -186,6 +192,10 @@ class _MediaCardState extends State<MediaCard> {
                         fit: StackFit.expand,
                         children: [
                           ItemImage(image: image, maxWidth: widget.width, placeholder: _TitlePlaceholder(item.name)),
+                          // Continue watching / Next up in a theme without its
+                          // own (Classic): a muted clip under the mouse or focus.
+                          if (widget.row != null && widget.shape == CardShape.landscape)
+                            EpisodePreview(item: item, active: _hover || _focused || widget.previewBySelf),
                           _Badges(item: item),
                           MalScoreBadge(item: item),
                           if (item.userData.hasProgress && item.userData.playedPercentage != null)
