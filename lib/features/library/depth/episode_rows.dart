@@ -9,6 +9,7 @@ import '../../../app/layout.dart';
 import '../../../core/jellyfin/items.dart';
 import '../../../theme/app_tokens.dart';
 import '../../anime/widgets/mal_widgets.dart';
+import '../../downloads/download_pie.dart';
 import '../../downloads/downloads_screen.dart';
 import '../../settings/appearance.dart';
 import '../item_detail_screen.dart';
@@ -247,6 +248,7 @@ class EpisodeThumb extends StatelessWidget {
               ),
             ),
           ),
+        DownloadPie(itemId: episode.id),
         ?child,
       ],
     );

@@ -28,6 +28,7 @@ import '../../core/jellyfin/library_api.dart';
 import '../anime/anime_settings.dart';
 import '../anime/mal_account.dart';
 import '../anime/widgets/mal_widgets.dart';
+import '../downloads/download_pie.dart';
 import '../downloads/downloads.dart';
 import '../downloads/downloads_screen.dart';
 import 'library_providers.dart';
@@ -1275,6 +1276,7 @@ class _EpisodeTileState extends State<_EpisodeTile> {
                                   minHeight: 3,
                                 ),
                               ),
+                            DownloadPie(itemId: episode.id),
                           ],
                         ),
                       ),
