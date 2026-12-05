@@ -89,4 +89,49 @@ void main() {
     expect(find.text('Not in your library'), findsNothing);
     expect(server.requestsTo('/api/v1/tv/7/recommendations'), isEmpty);
   });
+
+  testWidgets("an anime's page suggests only anime", (tester) async {
+    server.routes['/api/v1/tv/7'] = (200, {
+      'id': 7,
+      'name': 'Chitose',
+      'originalLanguage': 'ja',
+      'genres': [
+        {'id': 16, 'name': 'Animation'},
+      ],
+      'seasons': <Object>[],
+    });
+    server.routes['/api/v1/tv/7/recommendations'] = (200, {
+      'results': [
+        {'id': 10, 'name': 'Horimiya', 'genreIds': [16, 35], 'originalLanguage': 'ja'},
+        {'id': 40, 'name': 'The Office', 'genreIds': [35], 'originalLanguage': 'en'},
+        {'id': 50, 'name': 'Bluey', 'genreIds': [16], 'originalLanguage': 'en'},
+      ],
+      'totalPages': 2,
+    });
+    FlutterSecureStorage.setMockInitialValues({
+      ...signedInStorage(),
+      'seerr.account': jsonEncode({
+        'baseUrl': 'https://seerr.home.arpa',
+        'userId': 3,
+        'displayName': 'sam',
+        'permissions': SeerrPermission.request,
+        'cookie': 'connect.sid=s%3Aabc',
+      }),
+    });
+    tester.view.physicalSize = const Size(1600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = ProviderContainer(overrides: fakeServerOverrides(server));
+    addTearDown(c.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const JellyfinClientApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chitose').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Not in your library'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Horimiya'), findsOneWidget, reason: 'once, though page 2 repeats it');
+    expect(find.text('The Office'), findsNothing, reason: 'not animation');
+    expect(find.text('Bluey'), findsNothing, reason: 'animation, but not anime');
+  });
 }
