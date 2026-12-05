@@ -123,16 +123,25 @@ class _MediaCardState extends State<MediaCard> {
             curve: Curves.easeOut,
             child: TiltMotion(
               tilted: tilted,
+              // Tiles tilt with TiltMotion (around this); paged rows lift and
+              // turn a little, smoothed as they turn (else the turned edges
+              // come out jagged).
+              child: TweenAnimationBuilder<double>(
+              tween: Tween(end: lifted && !tiles ? 1 : 0),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              builder: (context, t, child) => t == 0
+                  ? child!
+                  : Transform(
+                      alignment: Alignment.center,
+                      filterQuality: resume ? null : FilterQuality.medium,
+                      transform: Matrix4.translationValues(0, (resume ? -6 : -8) * t, 0)
+                        ..rotateZ(resume ? 0 : -0.017 * t),
+                      child: resume ? child : SmoothEdges(child: child!),
+                    ),
               child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
-              transformAlignment: Alignment.center,
-              // Tiles tilt with TiltMotion (around this).
-              transform: tiles
-                  ? Matrix4.identity()
-                  : lifted
-                  ? (Matrix4.translationValues(0, resume ? -6 : -8, 0)..rotateZ(resume ? 0 : -0.017))
-                  : Matrix4.identity(),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(radius),
                 border: tiles
@@ -221,6 +230,7 @@ class _MediaCardState extends State<MediaCard> {
                   ),
                 ),
               ),
+            ),
             ),
             ),
             ),

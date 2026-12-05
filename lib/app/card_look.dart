@@ -194,15 +194,14 @@ class _TiltMotionState extends State<TiltMotion> {
             curve: Curves.easeOut,
             child: child,
             // Drawn as a picture and smoothed: a tilted edge drawn directly
-            // comes out jagged. The picture reaches a little past the card
-            // ([_Margin]), so its edges are smoothed too, not cut off.
+            // comes out jagged ([SmoothEdges]).
             builder: (context, lean, child) => t == 0
                 ? child!
                 : Transform(
                     alignment: Alignment.center,
                     filterQuality: FilterQuality.medium,
                     transform: TiltMotion.at(t, lean),
-                    child: CustomPaint(painter: const _Margin(), child: child),
+                    child: SmoothEdges(child: child!),
                   ),
           ),
         ),
@@ -264,9 +263,19 @@ class StatusPill extends StatelessWidget {
       );
 }
 
-/// A ring just outside a tilted card, too faint to see, so the picture the
-/// tilt smooths reaches past the card's edges. Ending exactly at an edge,
-/// the edge can't be smoothed and comes out in steps.
+/// For a card turned by a [Transform] with a `filterQuality` (drawn as a
+/// picture, then smoothed as it turns): a ring just outside it, too faint
+/// to see, so the picture reaches past the card's edges. Ending exactly at
+/// an edge, the edge can't be smoothed and comes out in steps.
+class SmoothEdges extends StatelessWidget {
+  const SmoothEdges({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: const _Margin(), child: child);
+}
+
 class _Margin extends CustomPainter {
   const _Margin();
 
