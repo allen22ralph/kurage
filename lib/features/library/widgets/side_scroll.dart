@@ -46,6 +46,11 @@ class RowScopeState extends State<RowScope> {
   final laidOut = ValueNotifier<int>(0);
   Timer? _settle;
 
+  /// Whether the row's entrance is still on: until it first scrolls, cards
+  /// swing or fade in. Cards that scroll in come as they are; a page of
+  /// them waiting their turn to appear left the row empty.
+  bool entering = true;
+
   /// Overshoots a little, then settles (the mockup's cubic-bezier).
   static const curve = Cubic(0.65, 0, 0.12, 1.12);
 
@@ -158,12 +163,33 @@ class RowItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = RowScope.of(context);
-    if (scope == null || !_paged(ref)) return Entrance(index: index, child: child);
+    // Built later (scrolled in): already there. The animation stays in the
+    // tree either way, so a rebuild keeps the card's state (focus, hover).
+    final entering = scope?.entering ?? true;
+    if (scope == null || !_paged(ref)) return Entrance(index: index, play: entering, child: child);
     if (!animationsOn(context)) return child;
+    final lean = ValueListenableBuilder<double>(
+      valueListenable: scope.lean,
+      builder: (context, lean, child) => TweenAnimationBuilder<double>(
+        tween: Tween(end: lean),
+        duration: Duration(milliseconds: 170 + 30 * (index % 6)),
+        curve: Curves.easeOut,
+        builder: (context, l, child) => Transform(
+          alignment: Alignment.bottomCenter,
+          transform: Matrix4.identity()
+            ..translateByDouble(-l * 14, 0, 0, 1)
+            ..multiply(Matrix4.skewX(-l * 0.12))
+            ..scaleByDouble(1 - 0.03 * l.abs(), 1 - 0.03 * l.abs(), 1, 1),
+          child: child,
+        ),
+        child: child,
+      ),
+      child: child,
+    );
     final stagger = index.clamp(0, 7);
     final swingIn = Duration(milliseconds: 520 + 70 * stagger);
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: entering ? 0 : 1, end: 1),
       duration: swingIn,
       curve: Interval(70 * stagger / swingIn.inMilliseconds, 1, curve: Curves.easeOutCubic),
       builder: (context, t, child) => Opacity(
@@ -177,24 +203,7 @@ class RowItem extends ConsumerWidget {
           child: child,
         ),
       ),
-      child: ValueListenableBuilder<double>(
-        valueListenable: scope.lean,
-        builder: (context, lean, child) => TweenAnimationBuilder<double>(
-          tween: Tween(end: lean),
-          duration: Duration(milliseconds: 170 + 30 * (index % 6)),
-          curve: Curves.easeOut,
-          builder: (context, l, child) => Transform(
-            alignment: Alignment.bottomCenter,
-            transform: Matrix4.identity()
-              ..translateByDouble(-l * 14, 0, 0, 1)
-              ..multiply(Matrix4.skewX(-l * 0.12))
-              ..scaleByDouble(1 - 0.03 * l.abs(), 1 - 0.03 * l.abs(), 1, 1),
-            child: child,
-          ),
-          child: child,
-        ),
-        child: child,
-      ),
+      child: lean,
     );
   }
 }
@@ -278,7 +287,7 @@ class _SideScrollState extends ConsumerState<SideScroll> {
           ),
         );
 
-    final list = NotificationListener<ScrollMetricsNotification>(
+    final metrics = NotificationListener<ScrollMetricsNotification>(
       // The first layout's extents arrive here.
       onNotification: (_) {
         setState(() {});
@@ -286,6 +295,13 @@ class _SideScrollState extends ConsumerState<SideScroll> {
         return false;
       },
       child: widget.builder(controller),
+    );
+    final list = NotificationListener<ScrollUpdateNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.horizontal) _scope?.entering = false;
+        return false;
+      },
+      child: metrics,
     );
     if (paged) {
       // Which way the row moves, for its cards to lean.
