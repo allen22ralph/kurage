@@ -193,8 +193,16 @@ class _TiltMotionState extends State<TiltMotion> {
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
             child: child,
-            builder: (context, lean, child) =>
-                t == 0 ? child! : Transform(alignment: Alignment.center, transform: TiltMotion.at(t, lean), child: child),
+            // Drawn as a picture and smoothed: a tilted edge drawn directly
+            // comes out jagged.
+            builder: (context, lean, child) => t == 0
+                ? child!
+                : Transform(
+                    alignment: Alignment.center,
+                    filterQuality: FilterQuality.medium,
+                    transform: TiltMotion.at(t, lean),
+                    child: child,
+                  ),
           ),
         ),
       );
