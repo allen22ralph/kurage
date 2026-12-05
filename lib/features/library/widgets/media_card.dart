@@ -177,6 +177,10 @@ class _MediaCardState extends State<MediaCard> {
               child: AspectRatio(
               aspectRatio: widget.shape.aspectRatio,
               child: Material(
+                // No colour of its own: drawn under the picture and cut to the
+                // same edge, it showed past the picture there as a thin line
+                // (the card's colour is the Stack's first layer instead).
+                color: Colors.transparent,
                 // Under the mouse or in focus (lifted, turned, a preview over
                 // the picture): the card is clipped once, whole. Clipped layer
                 // by layer, a sliver of the picture shows past the layers over
@@ -203,7 +207,11 @@ class _MediaCardState extends State<MediaCard> {
                       onFocusChange: _onFocusChange,
                       child: Stack(
                         fit: StackFit.expand,
+                        // The card's rounded edge cuts; a sharp cut here
+                        // would undo the hover band reaching past it.
+                        clipBehavior: Clip.none,
                         children: [
+                          ColoredBox(color: theme.canvasColor),
                           ItemImage(image: image, maxWidth: widget.width, placeholder: _TitlePlaceholder(item.name)),
                           // Continue watching / Next up in a theme without its
                           // own (Classic): a muted clip under the mouse or focus.
@@ -234,8 +242,12 @@ class _MediaCardState extends State<MediaCard> {
                             ),
                           if (tilted) const TileShine() else if (lifted && !resume) const _Shine(),
                           if (widget.actions && _hover)
-                            Align(
-                              alignment: Alignment.bottomCenter,
+                            // Past the bottom edge (the card cuts it there), so
+                            // the picture doesn't show under its edge.
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: -CardHoverActions.bleed,
                               child: CardHoverActions(item: item, onMenu: _showMenu),
                             ),
                         ],
