@@ -88,6 +88,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         DownloadFolder(messenger, contentResolver)
+        DownloadService.register(messenger, applicationContext)
 
         // Volume / brightness for the player's swipe gestures (0.0–1.0).
         MethodChannel(messenger, "jellyfin_client/device").setMethodCallHandler { call, result ->

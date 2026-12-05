@@ -17,6 +17,7 @@ import '../../core/jellyfin/jellyfin_api.dart';
 import '../library/library_providers.dart';
 import '../../core/log/app_log.dart';
 import 'download_files.dart';
+import 'download_service.dart';
 
 enum DownloadStatus { queued, downloading, paused, done, failed }
 
@@ -408,7 +409,24 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
     if (_active != null || _moving) return;
     final s = state.value;
     final next = s?.records.values.where((r) => r.status == DownloadStatus.queued).firstOrNull;
-    if (next != null) unawaited(_download(next));
+    if (next != null) {
+      unawaited(_download(next));
+    } else {
+      DownloadService.stop();
+    }
+  }
+
+  /// Android: what's downloading, in the notification that keeps the app
+  /// running meanwhile.
+  void _showProgress(DownloadRecord r, int received, int? total) {
+    final i = r.baseItem;
+    final more = state.value?.records.values.where((o) => o.status == DownloadStatus.queued && o.itemId != r.itemId).length ?? 0;
+    DownloadService.show(
+      i.type == ItemType.episode ? [i.seriesName, i.episodeLabel].nonNulls.join(' · ') : i.name,
+      received: received,
+      total: total,
+      more: more,
+    );
   }
 
   Future<void> _download(DownloadRecord record) async {
@@ -439,6 +457,7 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
       return;
     }
     _put(r.copyWith(status: DownloadStatus.downloading, received: have, error: () => null));
+    _showProgress(r, have, r.total);
     AppLog.info(LogArea.downloads, 'Downloading ${r.baseItem.name} (${r.itemId})${have > 0 ? ', resuming at ${have ~/ (1024 * 1024)} MB' : ''}');
     var lastSaved = DateTime.now();
     try {
@@ -473,6 +492,7 @@ class DownloadsController extends AsyncNotifier<DownloadsState> {
             current.copyWith(received: received, total: total),
             save: save,
           );
+          _showProgress(current, received, total);
         }
       } finally {
         await sink.close();
