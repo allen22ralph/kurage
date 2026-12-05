@@ -251,6 +251,10 @@ class CardHoverActions extends StatelessWidget {
   /// mouse leaves it).
   final VoidCallback onMenu;
 
+  /// How far its dark band reaches below the buttons: placed that far past
+  /// the card's bottom, the band covers the card's edge fully.
+  static const double bleed = 2;
+
   @override
   Widget build(BuildContext context) {
     final actions = CardActions(context);
@@ -276,23 +280,26 @@ class CardHoverActions extends StatelessWidget {
       decoration: const BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black87]),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          button(
-            item.userData.played ? 'Mark unwatched' : 'Mark watched',
-            item.userData.played ? Icons.check_circle : Icons.check_circle_outline,
-            () => actions.setWatched(item, !item.userData.played),
-            on: item.userData.played,
-          ),
-          button(
-            item.userData.isFavorite ? 'Remove from favourites' : 'Add to favourites',
-            item.userData.isFavorite ? Icons.favorite : Icons.favorite_border,
-            () => actions.setFavorite(item, !item.userData.isFavorite),
-            on: item.userData.isFavorite,
-          ),
-          button('More', Icons.more_vert, onMenu),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: bleed),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            button(
+              item.userData.played ? 'Mark unwatched' : 'Mark watched',
+              item.userData.played ? Icons.check_circle : Icons.check_circle_outline,
+              () => actions.setWatched(item, !item.userData.played),
+              on: item.userData.played,
+            ),
+            button(
+              item.userData.isFavorite ? 'Remove from favourites' : 'Add to favourites',
+              item.userData.isFavorite ? Icons.favorite : Icons.favorite_border,
+              () => actions.setFavorite(item, !item.userData.isFavorite),
+              on: item.userData.isFavorite,
+            ),
+            button('More', Icons.more_vert, onMenu),
+          ],
+        ),
       ),
     );
   }
