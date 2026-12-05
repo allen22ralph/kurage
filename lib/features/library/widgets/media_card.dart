@@ -177,7 +177,11 @@ class _MediaCardState extends State<MediaCard> {
               child: AspectRatio(
               aspectRatio: widget.shape.aspectRatio,
               child: Material(
-                clipBehavior: Clip.antiAlias,
+                // Under the mouse or in focus (lifted, turned, a preview over
+                // the picture): the card is clipped once, whole. Clipped layer
+                // by layer, a sliver of the picture shows past the layers over
+                // it along an edge that falls part-way through a pixel.
+                clipBehavior: _hover || _focused ? Clip.antiAliasWithSaveLayer : Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(tiles ? radius - 1 : radius),
                   side: _focused && !tiles ? BorderSide(color: theme.colorScheme.primary, width: 3) : BorderSide.none,
