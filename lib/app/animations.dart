@@ -5,7 +5,7 @@ import '../features/settings/appearance.dart';
 /// Fades and slides [child] in once, when first built: rows as they load,
 /// and their cards one after another ([index] staggers them).
 class Entrance extends StatelessWidget {
-  const Entrance({super.key, required this.child, this.index = 0, this.offset = 16});
+  const Entrance({super.key, required this.child, this.index = 0, this.offset = 16, this.play = true});
 
   final Widget child;
 
@@ -16,6 +16,9 @@ class Entrance extends StatelessWidget {
   /// How far it slides up from, in pixels.
   final double offset;
 
+  /// False: shown as it ends (a card scrolled in after its row's entrance).
+  final bool play;
+
   static const _base = Duration(milliseconds: 320);
   static const _step = Duration(milliseconds: 45);
 
@@ -25,7 +28,7 @@ class Entrance extends StatelessWidget {
     final delay = _step * index.clamp(0, 7);
     final total = _base + delay;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: play ? 0 : 1, end: 1),
       duration: total,
       curve: Interval(delay.inMilliseconds / total.inMilliseconds, 1, curve: Curves.easeOutCubic),
       builder: (context, t, child) => Opacity(

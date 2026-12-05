@@ -73,4 +73,21 @@ void main() {
     expect(find.text('18m left'), findsNothing);
     expect(find.byType(MediaCard), findsWidgets);
   });
+
+  for (final style in RowStyle.values) {
+    testWidgets('${style.name}: cards scrolled in later are there at once (no entrance)', (tester) async {
+      await pump(tester, style);
+      final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final late = tester.widgetList<RowItem>(find.byType(RowItem)).where((r) => r.index >= 12).toList();
+      expect(late, isNotEmpty);
+      for (final r in late) {
+        final row = find.byWidget(r);
+        final opacity = tester.widget<Opacity>(find.descendant(of: row, matching: find.byType(Opacity)).first);
+        expect(opacity.opacity, 1, reason: 'card ${r.index} waits for no entrance');
+      }
+    });
+  }
 }
