@@ -66,6 +66,10 @@ class MediaRow extends StatelessWidget {
         : shape == CardShape.landscape
         ? layout.landscapeWidth
         : layout.posterWidth;
+    final gap = tiles ? 20.0 : 16.0;
+    // Phones: the card at the front of Continue watching plays a preview by
+    // itself (no mouse to hover with), whichever it is after a swipe.
+    final previewLead = cardRow == CardRow.continueWatching && previewsPlayBySelf(context);
     // Card image + two caption lines + room for the focus scale.
     final rowHeight = cardWidth / shape.aspectRatio + (tiles ? 84 : 64);
 
@@ -82,18 +86,25 @@ class MediaRow extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(layout.gutter, tiles ? 16 : 8, layout.gutter, 8),
               clipBehavior: Clip.none,
               itemCount: value.length,
-              separatorBuilder: (_, _) => SizedBox(width: tiles ? 20 : 16),
+              separatorBuilder: (_, _) => SizedBox(width: gap),
               itemBuilder: (context, i) => RowItem(
                 index: i,
-                child: MediaCard(
-                  item: value[i],
-                  width: cardWidth,
-                  shape: shape,
-                  row: cardRow,
-                  previewBySelf: i == 0 && cardRow == CardRow.continueWatching && previewsPlayBySelf(context),
-                  onPressed: () => onItemPressed(value[i]),
-                  onTitlePressed: onItemTitlePressed == null ? null : () => onItemTitlePressed!(value[i]),
-                  onSubtitlePressed: onItemSubtitlePressed == null ? null : () => onItemSubtitlePressed!(value[i]),
+                child: _AtFront(
+                  enabled: previewLead,
+                  controller: controller,
+                  index: i,
+                  count: value.length,
+                  stride: cardWidth + gap,
+                  builder: (atFront) => MediaCard(
+                    item: value[i],
+                    width: cardWidth,
+                    shape: shape,
+                    row: cardRow,
+                    previewBySelf: atFront,
+                    onPressed: () => onItemPressed(value[i]),
+                    onTitlePressed: onItemTitlePressed == null ? null : () => onItemTitlePressed!(value[i]),
+                    onSubtitlePressed: onItemSubtitlePressed == null ? null : () => onItemSubtitlePressed!(value[i]),
+                  ),
                 ),
               ),
             ),
@@ -171,4 +182,72 @@ class MediaRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Builds a card knowing whether it's the one at the front of its row (the
+/// one nearest the start, as the row scrolls); always false unless
+/// [enabled]. Only the cards whose answer changes rebuild.
+class _AtFront extends StatefulWidget {
+  const _AtFront({
+    required this.enabled,
+    required this.controller,
+    required this.index,
+    required this.count,
+    required this.stride,
+    required this.builder,
+  });
+
+  final bool enabled;
+  final ScrollController controller;
+  final int index;
+  final int count;
+
+  /// A card's width and the gap after it.
+  final double stride;
+  final Widget Function(bool atFront) builder;
+
+  @override
+  State<_AtFront> createState() => _AtFrontState();
+}
+
+class _AtFrontState extends State<_AtFront> {
+  late bool _atFront = _check();
+
+  bool _check() {
+    if (!widget.enabled) return false;
+    final c = widget.controller;
+    final offset = c.hasClients && c.position.hasPixels ? c.offset : 0.0;
+    final front = ((offset + widget.stride / 2) / widget.stride).floor().clamp(0, widget.count - 1);
+    return front == widget.index;
+  }
+
+  void _scrolled() {
+    final now = _check();
+    if (now != _atFront) setState(() => _atFront = now);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enabled) widget.controller.addListener(_scrolled);
+  }
+
+  @override
+  void didUpdateWidget(_AtFront old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller || old.enabled != widget.enabled) {
+      old.controller.removeListener(_scrolled);
+      if (widget.enabled) widget.controller.addListener(_scrolled);
+    }
+    _atFront = _check();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_scrolled);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_atFront);
 }
