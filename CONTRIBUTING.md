@@ -14,6 +14,7 @@ Every bug and feature starts as an issue, so it can be followed from report to r
 | `dev` | The next release as it's built: every change lands here first. Betas are cut from it. The default branch. |
 | `main` | The latest stable release. It only changes when a stable release is made. |
 | `feature/…`, `fix/…`, `chore/…` | One issue's work, branched from `dev`. |
+| `hotfix/…` | An urgent fix to the stable release, branched from `main` (see below). |
 
 ## A change, from issue to release
 
@@ -29,6 +30,15 @@ Versions are tagged `vX.Y.Z`; a tag starts CI, which builds Windows and Android 
 - **Stable:** open a pull request from `dev` into `main`, merge it, and tag `main` as `vX.Y.Z`. It goes to everyone. `main` is protected: it only takes pull requests that pass CI.
 
 The draft's Android builds are then signed with the release key and the release is published (`tool/release-android.ps1`).
+
+### An urgent fix to the stable release
+
+A stable release brings everything in `dev` with it, tested or not. A fix that can't wait for that goes to `main` on its own:
+
+1. **Branch from `main`**: `hotfix/…`.
+2. **Open a pull request into `main`** with the fix and its release notes. CI has to pass, as for any pull request.
+3. **Merge it, and tag `main`** with the next patch version: after `v0.3.7`, `v0.3.8`. The app only reads three-part versions, so `v0.3.7.1` would never be offered as an update.
+4. **Bring the fix into `dev`**: a pull request from `main` (or the hotfix branch) into `dev`, so the next release keeps it.
 
 Every release's notes carry the Android TV note until the TV layout has been tested.
 
