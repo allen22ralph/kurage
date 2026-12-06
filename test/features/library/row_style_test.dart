@@ -23,10 +23,10 @@ void main() {
       })),
   ];
 
-  Future<ProviderContainer> pump(WidgetTester tester, RowStyle style) async {
+  Future<ProviderContainer> pump(WidgetTester tester, RowStyle style, {Size size = const Size(1200, 800)}) async {
     SharedPreferences.setMockInitialValues({'appearance.rowStyle': style.name});
     FlutterSecureStorage.setMockInitialValues(signedInStorage());
-    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final c = ProviderContainer(overrides: [...fakeServerOverrides(FakeServer({})), isTvProvider.overrideWithValue(false)]);
@@ -72,5 +72,17 @@ void main() {
     expect(find.byTooltip('More'), findsNothing);
     expect(find.text('18m left'), findsNothing);
     expect(find.byType(MediaCard), findsWidgets);
+  });
+
+  testWidgets('a phone: the card at the front of Continue watching previews, whichever it is after a swipe', (tester) async {
+    await pump(tester, RowStyle.classic, size: const Size(400, 800));
+    MediaCard card(int i) => tester.widget<MediaCard>(find.byWidgetPredicate((w) => w is MediaCard && w.item.id == 'm$i'));
+    expect(card(0).previewBySelf, isTrue, reason: 'the first card, at the start');
+    final controller = tester.widget<ListView>(find.byType(ListView)).controller!;
+    final stride = tester.getTopLeft(find.byWidget(card(1))).dx - tester.getTopLeft(find.byWidget(card(0))).dx;
+    controller.jumpTo(stride * 2);
+    await tester.pump();
+    expect(card(2).previewBySelf, isTrue, reason: 'swiped on two: the third is at the front');
+    expect(find.byWidgetPredicate((w) => w is MediaCard && w.previewBySelf), findsOneWidget, reason: 'only one plays');
   });
 }
