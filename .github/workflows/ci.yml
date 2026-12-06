@@ -1,7 +1,9 @@
-# CI runs once per release: pushing a version tag (v0.3.3) analyzes, tests,
-# builds Windows and Android, and publishes a draft GitHub Release with the
-# builds. Tests and the analyzer also run on the PC before each commit. A
-# run can be started by hand too (Actions > CI > Run workflow).
+# CI runs for each release and each pull request. Pushing a version tag
+# (v0.3.3) analyzes, tests, builds Windows and Android, and publishes a draft
+# GitHub Release with the builds. A pull request into dev or main is
+# analyzed and tested only (no builds, no release), so it shows a pass or a
+# fail before it's merged. A run can be started by hand too (Actions > CI >
+# Run workflow).
 #
 # Every job uses the Flutter and Java versions pinned in tool/versions.env,
 # with GitHub's ready-made setup and caches (much quicker than building the
@@ -14,6 +16,8 @@ on:
     # Not local betas (vX.Y.Z-beta.N-local): built and uploaded on the PC
     # (no CI run), still named like versions so the Releases page sorts them.
     tags: ['v*', '!v*-local']
+  pull_request:
+    branches: [dev, main]
   workflow_dispatch:
 
 concurrency:
@@ -39,6 +43,8 @@ jobs:
 
   android:
     name: Build Android
+    # Pull requests: analyze and test only.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +84,7 @@ jobs:
 
   windows:
     name: Build Windows
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
