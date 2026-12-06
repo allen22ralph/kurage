@@ -154,16 +154,14 @@ class _EpisodePreviewState extends ConsumerState<EpisodePreview> with WidgetsBin
     _sync();
   }
 
-  /// At least half of it on screen (no scrolling page: always).
+  /// At least half of it on screen, up and down and across: a card in a
+  /// row swiped sideways goes off screen too (no scrolling page: always).
   void _checkVisible() {
     if (!mounted) return;
     final box = context.findRenderObject() as RenderBox?;
     var visible = true;
     if (_scroll != null && box != null && box.hasSize && box.attached) {
-      final top = box.localToGlobal(Offset.zero).dy;
-      final screen = MediaQuery.sizeOf(context).height;
-      final shown = (math.min(top + box.size.height, screen) - math.max(top, 0)).clamp(0.0, box.size.height);
-      visible = box.size.height == 0 || shown >= box.size.height / 2;
+      visible = mostlyOnScreen(box.localToGlobal(Offset.zero) & box.size, MediaQuery.sizeOf(context));
     }
     if (visible != _visible) {
       _visible = visible;
@@ -288,4 +286,15 @@ class _EpisodePreviewState extends ConsumerState<EpisodePreview> with WidgetsBin
 }
 
 /// A phone has no hover: previews play by themselves there.
+/// Whether at least half of [rect] is on a [screen] of that size, both up
+/// and down and across (an empty one counts as on screen).
+@visibleForTesting
+bool mostlyOnScreen(Rect rect, Size screen) {
+  if (rect.isEmpty) return true;
+  double shown(double start, double length, double end) =>
+      (math.min(start + length, end) - math.max(start, 0)).clamp(0.0, length);
+  return shown(rect.top, rect.height, screen.height) >= rect.height / 2 &&
+      shown(rect.left, rect.width, screen.width) >= rect.width / 2;
+}
+
 bool previewsPlayBySelf(BuildContext context) => context.layout.formFactor == FormFactor.phone;
