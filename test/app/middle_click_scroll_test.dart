@@ -95,6 +95,41 @@ void main() {
     await mouse.up();
   });
 
+  testWidgets('a middle click in a gap between widgets (by a heading) still scrolls the page', (tester) async {
+    final page = ScrollController();
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: MiddleClickScroll(
+        child: Scaffold(
+          body: ListView(
+            controller: page,
+            children: [
+              for (var i = 0; i < 20; i++) ...[
+                // A heading with empty space beside it: nothing there is hit.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                  child: Align(alignment: Alignment.centerLeft, child: Text('Row $i')),
+                ),
+                const SizedBox(height: 100),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse, buttons: kMiddleMouseButton);
+    await mouse.addPointer(location: const Offset(600, 36));
+    await mouse.down(const Offset(600, 36));
+    await mouse.moveTo(const Offset(600, 300));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(page.offset, greaterThan(100));
+    await mouse.up();
+  });
+
   test('no speed near the marker; faster further away, either way', () {
     expect(MiddleClickScroll.speedAt(10), 0);
     expect(MiddleClickScroll.speedAt(100), greaterThan(MiddleClickScroll.speedAt(50)));

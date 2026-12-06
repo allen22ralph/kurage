@@ -120,8 +120,11 @@ class _MiddleClickScrollState extends State<MiddleClickScroll> with SingleTicker
     WidgetsBinding.instance.hitTestInView(result, at, viewId);
     ScrollPosition? vertical, horizontal;
     for (final entry in result.path) {
-      final target = entry.target;
-      if (target is! RenderAbstractViewport) continue;
+      final hit = entry.target;
+      // In a gap between widgets (by a row's title, say) the list itself
+      // isn't hit, only what wraps it: the list just below that counts.
+      final target = hit is RenderObject ? _viewportAtOrBelow(hit) : null;
+      if (target == null) continue;
       final (offset, direction) = _viewportOf(target);
       if (offset is! ScrollPosition || direction == null) continue;
       if (!offset.hasContentDimensions || offset.maxScrollExtent <= offset.minScrollExtent) continue;
@@ -133,6 +136,23 @@ class _MiddleClickScrollState extends State<MiddleClickScroll> with SingleTicker
       if (vertical != null && horizontal != null) break;
     }
     return (vertical, horizontal);
+  }
+
+  /// [o] if it's a viewport, else the first one down a single line of
+  /// children below it (what a scrollable wraps its list in), else null.
+  static RenderAbstractViewport? _viewportAtOrBelow(RenderObject o) {
+    RenderObject? at = o;
+    for (var depth = 0; at != null && depth < 16; depth++) {
+      if (at is RenderAbstractViewport) return at;
+      RenderObject? only;
+      var count = 0;
+      at.visitChildren((child) {
+        count++;
+        only = child;
+      });
+      at = count == 1 ? only : null;
+    }
+    return null;
   }
 
   /// A viewport's scroll offset and direction: lists and grids
