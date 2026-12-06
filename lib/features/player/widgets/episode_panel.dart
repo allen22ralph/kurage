@@ -7,10 +7,12 @@ import '../../../core/jellyfin/library_api.dart';
 import '../../library/depth/detail_parts.dart' show watchedFraction;
 import '../../library/item_detail_screen.dart' show formatRuntime;
 import '../../library/widgets/item_image.dart';
+import '../../../theme/app_tokens.dart';
 
 /// The player's episode list: the show's seasons (and specials), or the
 /// playlist it was played from, to pick another episode without leaving
-/// the player. A panel down the right side; returns the episode picked
+/// the player (the video carries on behind it). A panel down the right
+/// side, rounded like the theme's panels; returns the episode picked
 /// (null: closed, or the one playing picked).
 Future<BaseItem?> showEpisodePanel(
   BuildContext context, {
@@ -23,22 +25,34 @@ Future<BaseItem?> showEpisodePanel(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Close episodes',
-    barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (context, _, _) => Align(
-      alignment: Alignment.centerRight,
-      child: SizedBox(
-        width: math.min(440, width * 0.92),
-        height: double.infinity,
-        child: Material(
-          color: const Color(0xF2101114),
-          child: SafeArea(
-            left: false,
-            child: EpisodePanel(library: library, current: current, playlistId: playlistId),
+    // Light: the video goes on playing behind the panel.
+    barrierColor: Colors.black26,
+    pageBuilder: (context, _, _) {
+      final tokens = context.tokens;
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radius.panel),
+        side: BorderSide(color: tokens.glass.border),
+      );
+      return SafeArea(
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: SizedBox(
+              width: math.min(440, width * 0.92),
+              height: double.infinity,
+              child: Material(
+                color: const Color(0xF2101114),
+                shape: shape,
+                clipBehavior: Clip.antiAlias,
+                child: EpisodePanel(library: library, current: current, playlistId: playlistId),
+              ),
+            ),
           ),
         ),
-      ),
-    ),
+      );
+    },
     transitionBuilder: (context, animation, _, child) => SlideTransition(
       position: Tween(begin: const Offset(1, 0), end: Offset.zero)
           .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
@@ -224,7 +238,7 @@ class _EpisodeTile extends StatelessWidget {
               width: 128,
               height: 72,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(math.min(context.tokens.radius.card, 12)),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [

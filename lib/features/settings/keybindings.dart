@@ -23,7 +23,7 @@ enum PlayerAction {
   nextChapter('Next chapter (then next episode)'),
   previousChapter('Previous chapter (then previous episode)'),
   playbackInfo('Playback info'),
-  episodes('Episodes (while paused)'),
+  episodes('Episodes'),
   miniPlayer('Mini player (picture-in-picture)'),
   // On Home (outside the player); kept with the others so it can be
   // changed the same way.

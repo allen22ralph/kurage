@@ -565,11 +565,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return item != null && (widget.playlistId != null || (item.type == ItemType.episode && item.seriesId != null));
   }
 
-  /// The episode list (only while paused): another episode picked is
-  /// switched to as Next does.
+  /// The episode list (playing or paused; the video carries on behind it):
+  /// another episode picked is switched to as Next does.
   Future<void> _openEpisodes() async {
     final item = _controller.item;
-    if (item == null || !_hasEpisodes || _engine.player.state.playing) return;
+    if (item == null || !_hasEpisodes) return;
     final picked = await showEpisodePanel(
       context,
       library: ref.read(libraryApiProvider),
@@ -664,21 +664,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
-    // The episode list: only while paused.
+    // The episode list.
     final episodesButton = _live(() => !_hasEpisodes
         ? const SizedBox.shrink()
-        : StreamBuilder<bool>(
-            stream: _engine.player.stream.playing,
-            initialData: _engine.player.state.playing,
-            builder: (context, playing) => playing.data ?? false
-                ? const SizedBox.shrink()
-                : IconButton(
-                    tooltip: 'Episodes',
-                    color: Colors.white,
-                    iconSize: iconSize,
-                    icon: const Icon(Icons.video_library_outlined, shadows: _controlShadows),
-                    onPressed: _openEpisodes,
-                  ),
+        : IconButton(
+            tooltip: 'Episodes',
+            color: Colors.white,
+            iconSize: iconSize,
+            icon: const Icon(Icons.video_library_outlined, shadows: _controlShadows),
+            onPressed: _openEpisodes,
           ));
     // Chapters when the file has them, else episodes (like most players).
     final previousButton = _live(() => !_controller.canSkipBack
