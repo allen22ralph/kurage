@@ -19,6 +19,7 @@ import '../../watchlist/watchlist_providers.dart';
 import '../navigation.dart';
 import 'action_menu.dart';
 import 'add_to_playlist.dart';
+import 'delete_item.dart';
 
 /// Which home row a card is in, for its row-specific action.
 enum CardRow { continueWatching, nextUp }
@@ -155,7 +156,9 @@ class CardActions {
 /// [context] must outlive the menu (the card, not its hover buttons).
 Future<void> showCardMenu(BuildContext context, BaseItem item, {CardRow? row, Offset? at}) {
   final actions = CardActions(context);
-  final admin = ProviderScope.containerOf(context, listen: false).read(isAdminProvider).value ?? false;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final admin = container.read(isAdminProvider).value ?? false;
+  final canDelete = (container.read(currentUserProvider).value?.canDeleteContent ?? false) && canDeleteFromServer(item);
   final played = item.userData.played;
   final favorite = item.userData.isFavorite;
   final episode = item.type == ItemType.episode;
@@ -235,6 +238,13 @@ Future<void> showCardMenu(BuildContext context, BaseItem item, {CardRow? row, Of
           icon: isLibrary(item) ? Icons.manage_search : Icons.refresh,
           label: isLibrary(item) ? 'Scan this library' : 'Refresh metadata…',
           onSelected: () => showRefreshMetadata(context, item),
+        ),
+      if (canDelete)
+        MenuEntry(
+          icon: Icons.delete_forever_outlined,
+          label: 'Delete from server…',
+          subtitle: 'Removes the files for everyone',
+          onSelected: () => confirmDeleteItem(context, item),
         ),
     ],
   );
