@@ -20,6 +20,7 @@ import '../features/settings/appearance.dart';
 import '../features/settings/settings_sync.dart';
 import '../theme/fonts.dart';
 import '../theme/theme_choice.dart';
+import 'middle_click_scroll.dart';
 
 class JellyfinClientApp extends ConsumerStatefulWidget {
   const JellyfinClientApp({super.key});
@@ -195,7 +196,8 @@ class _JellyfinClientAppState extends ConsumerState<JellyfinClientApp> {
             ignoreTextFields: false,
           ),
         },
-        child: child!,
+        // A middle click scrolls what's under it, as in a browser.
+        child: MiddleClickScroll(child: child!),
       ),
       ),
       ),
