@@ -367,6 +367,12 @@ class LibraryApi {
     await _api.postJson('/Playlists/$playlistId/Items/$entryId/Move/$index');
   }
 
+  /// Deletes [itemId] from the server, files and all: a film, an episode,
+  /// or a season or show with everything in it.
+  Future<void> deleteItem(String itemId) async {
+    await _api.delete('/Items/$itemId');
+  }
+
   /// Deletes a playlist (not what's in it).
   Future<void> deletePlaylist(String playlistId) async {
     await _api.delete('/Items/$playlistId');

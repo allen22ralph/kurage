@@ -35,6 +35,7 @@ import 'library_providers.dart';
 import 'navigation.dart';
 import 'widgets/action_menu.dart';
 import 'widgets/add_to_playlist.dart';
+import 'widgets/delete_item.dart';
 import 'widgets/episode_swipe.dart';
 import 'widgets/item_image.dart';
 import 'widgets/selection.dart';
@@ -812,6 +813,13 @@ class _SeasonsAndEpisodesState extends ConsumerState<SeasonsAndEpisodes> with Au
           },
         ),
         ?downloadMenuEntry(context, episode),
+        if (ref.read(currentUserProvider).value?.canDeleteContent ?? false)
+          MenuEntry(
+            icon: Icons.delete_forever_outlined,
+            label: 'Delete from server…',
+            subtitle: 'Removes the file for everyone',
+            onSelected: () => confirmDeleteItem(context, episode),
+          ),
       ],
     );
   }

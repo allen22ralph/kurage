@@ -13,6 +13,7 @@ import '../home/home_tabs.dart';
 import 'library_providers.dart';
 import 'navigation.dart';
 import 'widgets/add_to_playlist.dart';
+import 'widgets/delete_item.dart';
 import 'widgets/media_card.dart';
 
 /// Paged, sortable, filterable grid of a library's items.
@@ -125,6 +126,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void dispose() {
     _rebuild?.cancel();
     playlistsChanged.removeListener(_playlistsChanged);
+    itemsDeleted.removeListener(_itemsDeleted);
     super.dispose();
   }
 
@@ -134,6 +136,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     if (mounted && query != null && _isPlaylists(query)) _setQuery(query);
   }
 
+  /// Something was deleted from the server: load again without it.
+  void _itemsDeleted() {
+    final query = _query;
+    if (mounted && query != null) _setQuery(query);
+  }
+
   static bool _isPlaylists(ItemQuery query) =>
       query.includeItemTypes.length == 1 && query.includeItemTypes.single == ItemType.playlist;
 
@@ -141,6 +149,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void initState() {
     super.initState();
     playlistsChanged.addListener(_playlistsChanged);
+    itemsDeleted.addListener(_itemsDeleted);
     if (widget.allOf case final type?) {
       _setQuery(ItemQuery(includeItemTypes: [type]));
     } else if (widget.genre case final genre?) {

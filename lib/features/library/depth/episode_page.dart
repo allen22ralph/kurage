@@ -18,7 +18,9 @@ import '../library_providers.dart';
 import '../navigation.dart';
 import '../widgets/item_image.dart';
 import '../widgets/side_scroll.dart';
+import '../../../app/providers.dart';
 import '../widgets/add_to_playlist.dart';
+import '../widgets/delete_item.dart';
 import 'detail_parts.dart';
 import 'episode_rows.dart';
 
@@ -48,6 +50,13 @@ class _DepthEpisodePageState extends ConsumerState<DepthEpisodePage> with ItemTo
   BaseItem get togglesItem => widget.item;
 
   bool _hovering = false;
+
+  bool get _canDelete => ref.watch(currentUserProvider).value?.canDeleteContent ?? false;
+
+  /// Asks, deletes it from the server, and leaves the page.
+  Future<void> _delete() async {
+    if (await confirmDeleteItem(context, widget.item) && mounted) Navigator.of(context).maybePop();
+  }
 
   @override
   void didUpdateWidget(DepthEpisodePage old) {
@@ -297,6 +306,12 @@ class _DepthEpisodePageState extends ConsumerState<DepthEpisodePage> with ItemTo
                                           label: 'Add to playlist',
                                           onPressed: () => showAddToPlaylist(context, [item]),
                                         ),
+                                        if (_canDelete)
+                                          GhostButton(
+                                            icon: Icons.delete_forever_outlined,
+                                            label: 'Delete',
+                                            onPressed: _delete,
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -416,6 +431,7 @@ class _DepthEpisodePageState extends ConsumerState<DepthEpisodePage> with ItemTo
                   onPressed: () => toggleItem(favorite: !toggleData.isFavorite),
                 ),
                 if (canDownload(item)) RoundAction(label: 'Download', child: EpisodeDownloadButton(episode: item)),
+                if (_canDelete) RoundAction(label: 'Delete', icon: Icons.delete_forever_outlined, onPressed: _delete),
               ],
             ),
           ),
