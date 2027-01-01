@@ -1,9 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/jellyfin/items.dart';
+import '../../../app/providers.dart';
 import '../../../core/jellyfin/library_api.dart';
+import '../../downloads/downloads_screen.dart' show downloadMenuEntry;
+import '../../library/widgets/action_menu.dart';
+import '../../library/widgets/add_to_playlist.dart';
+import '../../library/widgets/card_actions.dart' show CardActions;
+import '../../library/widgets/delete_item.dart';
 import '../../library/depth/detail_parts.dart' show watchedFraction;
 import '../../library/item_detail_screen.dart' show formatRuntime;
 import '../../library/widgets/item_image.dart';
@@ -108,6 +115,15 @@ class _EpisodePanelState extends State<EpisodePanel> {
 
   Future<List<BaseItem>> _episodes(int i, _Part part) => _loaded[i] ??= part.load();
 
+  /// After an episode's menu changed it (watched, deleted): the tab loads
+  /// again, keeping its rows on screen meanwhile.
+  void _reload(int i, _Part part) {
+    if (!mounted) return;
+    setState(() {
+      _loaded[i] = part.load();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -165,7 +181,11 @@ class _EpisodePanelState extends State<EpisodePanel> {
                 child: TabBarView(
                   children: [
                     for (final (i, p) in parts.indexed)
-                      _EpisodeList(episodes: _episodes(i, p), current: widget.current),
+                      _EpisodeList(
+                        episodes: _episodes(i, p),
+                        current: widget.current,
+                        onChanged: () => _reload(i, p),
+                      ),
                   ],
                 ),
               ),
@@ -177,41 +197,131 @@ class _EpisodePanelState extends State<EpisodePanel> {
   }
 }
 
-class _EpisodeList extends StatelessWidget {
-  const _EpisodeList({required this.episodes, required this.current});
+class _EpisodeList extends StatefulWidget {
+  const _EpisodeList({required this.episodes, required this.current, required this.onChanged});
 
   final Future<List<BaseItem>> episodes;
   final BaseItem current;
 
+  /// An episode's menu changed one: load the list again.
+  final VoidCallback onChanged;
+
+  @override
+  State<_EpisodeList> createState() => _EpisodeListState();
+}
+
+class _EpisodeListState extends State<_EpisodeList> {
+  /// Made with the first rows, so a reload keeps the scroll position.
+  ScrollController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<BaseItem>>(
-        future: episodes,
+        future: widget.episodes,
         builder: (context, snap) {
-          if (snap.hasError) return const Center(child: Text("Couldn't load the episodes"));
+          // A reload keeps the previous rows until the new ones arrive.
           final list = snap.data;
-          if (list == null) return const Center(child: CircularProgressIndicator());
+          if (list == null) {
+            if (snap.hasError) return const Center(child: Text("Couldn't load the episodes"));
+            return const Center(child: CircularProgressIndicator());
+          }
           if (list.isEmpty) return const Center(child: Text('No episodes'));
-          final at = list.indexWhere((e) => e.id == current.id);
-          // The one playing in view from the start (rows are a fixed height).
-          final controller = ScrollController(initialScrollOffset: math.max(0, at - 1) * _EpisodeTile.height);
+          final controller = _controller ??= ScrollController(
+            // The one playing in view from the start (rows are a fixed height).
+            initialScrollOffset: math.max(0, list.indexWhere((e) => e.id == widget.current.id) - 1) * _EpisodeTile.height,
+          );
           return ListView.builder(
             controller: controller,
             padding: const EdgeInsets.symmetric(vertical: 8),
             itemExtent: _EpisodeTile.height,
             itemCount: list.length,
-            itemBuilder: (context, i) => _EpisodeTile(episode: list[i], playing: list[i].id == current.id),
+            itemBuilder: (context, i) => _EpisodeTile(
+              episode: list[i],
+              playing: list[i].id == widget.current.id,
+              onChanged: widget.onChanged,
+            ),
           );
         },
       );
 }
 
+/// An episode's menu in the player's list (right-click, or hold on a
+/// phone): what the rest of the app offers for it, less what leaves the
+/// player. Picking Play switches to it, as a tap does; the one playing
+/// can't be deleted from here.
+Future<void> showEpisodeMenu(
+  BuildContext context,
+  BaseItem episode, {
+  required bool playing,
+  required VoidCallback onChanged,
+  Offset? at,
+}) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final actions = CardActions(context);
+  final played = episode.userData.played;
+  final favorite = episode.userData.isFavorite;
+  final canDelete =
+      !playing && (container.read(currentUserProvider).value?.canDeleteContent ?? false) && canDeleteFromServer(episode);
+  return showActionMenu(
+    context,
+    at: at,
+    title: '${episode.seriesName ?? ''} · ${episode.episodeLabel ?? ''}',
+    subtitle: episode.name,
+    entries: [
+      if (!playing)
+        MenuEntry(
+          icon: Icons.play_arrow,
+          label: episode.userData.hasProgress ? 'Resume' : 'Play',
+          onSelected: () => Navigator.pop(context, episode),
+        ),
+      MenuEntry(
+        icon: played ? Icons.remove_done : Icons.check,
+        label: played ? 'Mark unwatched' : 'Mark watched',
+        onSelected: () async {
+          await actions.setWatched(episode, !played);
+          onChanged();
+        },
+      ),
+      MenuEntry(
+        icon: favorite ? Icons.favorite : Icons.favorite_border,
+        label: favorite ? 'Remove from favourites' : 'Add to favourites',
+        onSelected: () async {
+          await actions.setFavorite(episode, !favorite);
+          onChanged();
+        },
+      ),
+      ?downloadMenuEntry(context, episode),
+      if (canAddToPlaylist(episode))
+        MenuEntry(icon: Icons.playlist_add, label: 'Add to playlist', onSelected: () => showAddToPlaylist(context, [episode])),
+      if (canDelete)
+        MenuEntry(
+          icon: Icons.delete_forever_outlined,
+          label: 'Delete from server…',
+          subtitle: 'Removes the files for everyone',
+          onSelected: () async {
+            if (await confirmDeleteItem(context, episode)) onChanged();
+          },
+        ),
+    ],
+  );
+}
+
 class _EpisodeTile extends StatelessWidget {
-  const _EpisodeTile({required this.episode, required this.playing});
+  const _EpisodeTile({required this.episode, required this.playing, required this.onChanged});
 
   static const height = 92.0;
 
   final BaseItem episode;
   final bool playing;
+  final VoidCallback onChanged;
+
+  void _menu(BuildContext context, {Offset? at}) =>
+      showEpisodeMenu(context, episode, playing: playing, onChanged: onChanged, at: at);
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +339,8 @@ class _EpisodeTile extends StatelessWidget {
       // Remote and keyboard: the list opens on the one playing.
       autofocus: playing,
       onTap: () => Navigator.pop(context, playing ? null : e),
+      onLongPress: holdOpensMenu ? () => _menu(context) : null,
+      onSecondaryTapUp: (d) => _menu(context, at: d.globalPosition),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         color: playing ? accent.withValues(alpha: 0.14) : null,
