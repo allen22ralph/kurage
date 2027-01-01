@@ -42,6 +42,11 @@ dev_dependencies:
 dependency_overrides:
   media_kit_libs_android_video:
     path: third_party/media_kit_libs_android_video
+  # Windows: wait for each video frame's copy to finish before Flutter
+  # reads it, so the video doesn't tear; see
+  # third_party/media_kit_video/JELLYFIN_CLIENT.md.
+  media_kit_video:
+    path: third_party/media_kit_video
 
 flutter:
   uses-material-design: true
