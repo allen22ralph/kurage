@@ -28,6 +28,7 @@ class JellyfinUser {
     required this.name,
     this.primaryImageTag,
     this.isAdministrator = false,
+    this.canDeleteContent = false,
   });
 
   factory JellyfinUser.fromJson(Map<String, dynamic> json) {
@@ -37,6 +38,9 @@ class JellyfinUser {
       name: json['Name'] as String? ?? '',
       primaryImageTag: json['PrimaryImageTag'] as String?,
       isAdministrator: policy?['IsAdministrator'] as bool? ?? false,
+      canDeleteContent: policy?['IsAdministrator'] == true ||
+          policy?['EnableContentDeletion'] == true ||
+          ((policy?['EnableContentDeletionFromFolders'] as List?)?.isNotEmpty ?? false),
     );
   }
 
@@ -44,6 +48,10 @@ class JellyfinUser {
   final String name;
   final String? primaryImageTag;
   final bool isAdministrator;
+
+  /// Whether the server lets this user delete media (everywhere, or from
+  /// some libraries; the server has the last word on each item).
+  final bool canDeleteContent;
 }
 
 /// Result of a successful login (password or Quick Connect).

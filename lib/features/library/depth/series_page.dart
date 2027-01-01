@@ -19,7 +19,9 @@ import '../library_providers.dart';
 import '../navigation.dart';
 import '../widgets/item_image.dart';
 import '../widgets/media_row.dart';
+import '../../../app/providers.dart';
 import '../widgets/add_to_playlist.dart';
+import '../widgets/delete_item.dart';
 import '../../seerr/recommendations_row.dart';
 import 'detail_parts.dart';
 
@@ -282,6 +284,8 @@ class _DepthSeriesPageState extends ConsumerState<DepthSeriesPage> with ItemTogg
                   onPressed: () => showAddToPlaylist(context, [item]),
                 ),
                 if (_isSeries) SeriesRequestButton(series: item),
+                if (_canDelete)
+                  GhostButton(icon: Icons.delete_forever_outlined, label: 'Delete', onPressed: _delete),
               ],
             ),
           ),
@@ -289,6 +293,14 @@ class _DepthSeriesPageState extends ConsumerState<DepthSeriesPage> with ItemTogg
       ),
       ),
     );
+  }
+
+  bool get _canDelete =>
+      (ref.watch(currentUserProvider).value?.canDeleteContent ?? false) && canDeleteFromServer(widget.item);
+
+  /// Asks, deletes it from the server, and leaves the page.
+  Future<void> _delete() async {
+    if (await confirmDeleteItem(context, widget.item) && mounted) Navigator.of(context).maybePop();
   }
 
   String _watchedLabel() => switch ((_isSeries, toggleData.played)) {
@@ -389,6 +401,7 @@ class _DepthSeriesPageState extends ConsumerState<DepthSeriesPage> with ItemTogg
                       : RoundAction(label: 'Download', child: EpisodeDownloadButton(episode: item)),
                 if (trailer != null)
                   RoundAction(label: 'Trailer', icon: Icons.smart_display_outlined, onPressed: () => context.push('/play/${trailer.id}')),
+                if (_canDelete) RoundAction(label: 'Delete', icon: Icons.delete_forever_outlined, onPressed: _delete),
               ],
             ),
           ),
