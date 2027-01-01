@@ -774,6 +774,15 @@ class PlaybackController extends ChangeNotifier {
     _nextRequests.add(next);
   }
 
+  /// Another episode, picked from the player's episode list: switched to
+  /// as Next does (nothing for the one playing).
+  void switchTo(BaseItem episode) {
+    if (episode.id == item?.id || _nextRequests.isClosed) return;
+    upNextCountdown = null;
+    _upNextDismissed = true;
+    _nextRequests.add(episode);
+  }
+
   void playPrevious() {
     final previous = previousEpisode;
     if (previous == null || _nextRequests.isClosed) return;

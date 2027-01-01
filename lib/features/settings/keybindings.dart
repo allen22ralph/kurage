@@ -23,6 +23,7 @@ enum PlayerAction {
   nextChapter('Next chapter (then next episode)'),
   previousChapter('Previous chapter (then previous episode)'),
   playbackInfo('Playback info'),
+  episodes('Episodes'),
   miniPlayer('Mini player (picture-in-picture)'),
   // On Home (outside the player); kept with the others so it can be
   // changed the same way.
@@ -66,6 +67,7 @@ class Keybindings {
     PlayerAction.nextChapter: const [SingleActivator(LogicalKeyboardKey.pageDown)],
     PlayerAction.previousChapter: const [SingleActivator(LogicalKeyboardKey.pageUp)],
     PlayerAction.playbackInfo: const [SingleActivator(LogicalKeyboardKey.keyI)],
+    PlayerAction.episodes: const [SingleActivator(LogicalKeyboardKey.keyE)],
     PlayerAction.miniPlayer: const [SingleActivator(LogicalKeyboardKey.keyM)],
     PlayerAction.refreshHome: const [
       SingleActivator(LogicalKeyboardKey.f5),

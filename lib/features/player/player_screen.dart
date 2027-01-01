@@ -39,6 +39,7 @@ import 'widgets/chapter_seek_bar.dart';
 import 'widgets/key_feedback.dart';
 import 'widgets/player_overlays.dart';
 import 'widgets/swipe_levels.dart';
+import 'widgets/episode_panel.dart';
 import 'widgets/track_menu.dart';
 import 'widgets/trickplay_thumbnail.dart';
 import '../../core/jellyfin/trickplay.dart';
@@ -479,6 +480,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       PlayerAction.nextChapter: _controller.skipForward,
       PlayerAction.previousChapter: _controller.skipBack,
       PlayerAction.playbackInfo: () => showPlaybackInfo(context, _controller, player: _playerView),
+      PlayerAction.episodes: _openEpisodes,
       PlayerAction.miniPlayer: _toggleMini,
     }, systemMediaKeys: SystemMediaControls.instance.supported);
   }
@@ -554,6 +556,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       ),
       ),
     );
+  }
+
+  /// Whether there are other episodes to pick from: an episode of a show,
+  /// or anything played from a playlist.
+  bool get _hasEpisodes {
+    final item = _controller.item;
+    return item != null && (widget.playlistId != null || (item.type == ItemType.episode && item.seriesId != null));
+  }
+
+  /// The episode list (playing or paused; the video carries on behind it):
+  /// another episode picked is switched to as Next does.
+  Future<void> _openEpisodes() async {
+    final item = _controller.item;
+    if (item == null || !_hasEpisodes) return;
+    final picked = await showEpisodePanel(
+      context,
+      library: ref.read(libraryApiProvider),
+      current: item,
+      playlistId: widget.playlistId,
+    );
+    if (picked != null && mounted) _controller.switchTo(picked);
   }
 
   /// Rebuilds [builder] whenever the playback state changes.
@@ -641,6 +664,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
+    // The episode list.
+    final episodesButton = _live(() => !_hasEpisodes
+        ? const SizedBox.shrink()
+        : IconButton(
+            tooltip: 'Episodes',
+            color: Colors.white,
+            iconSize: iconSize,
+            icon: const Icon(Icons.video_library_outlined, shadows: _controlShadows),
+            onPressed: _openEpisodes,
+          ));
     // Chapters when the file has them, else episodes (like most players).
     final previousButton = _live(() => !_controller.canSkipBack
         ? const SizedBox.shrink()
@@ -815,6 +848,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           ?speed,
           ?chapterList,
           ?aspect, ?quality,
+          episodesButton,
           if (look.shows(PlayerButton.tracks)) trackButton,
           if (prevNext) previousButton,
           if (prevNext) nextButton,
@@ -866,6 +900,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         const SizedBox(width: 12),
         if (!minimal) ...[?speed, ?chapterList, ?aspect],
         ?quality,
+        episodesButton,
         if (look.shows(PlayerButton.tracks)) trackButton,
         if (look.shows(PlayerButton.fullscreen)) MaterialDesktopFullscreenButton(iconSize: iconSize),
       ]),
